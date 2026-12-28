@@ -10999,6 +10999,47 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
       background: rgba(255, 255, 255, .22)
     }
 
+    /* Ajustement du texte : le cadran (176 px) débordait du panneau (colonnes de 68 px), l'altitude était coupée
+       et le libellé du radar passait sur deux lignes */
+    .pfdrow {
+      grid-template-columns: 60px minmax(0, 1fr) 60px;
+      gap: 6px
+    }
+
+    #horizon {
+      max-width: 100%;
+      height: auto
+    }
+
+    .tape .big {
+      font-size: 19px;
+      padding: 6px 0;
+      white-space: nowrap;
+      overflow: hidden
+    }
+
+    .tape .unit, .tape .trend {
+      white-space: nowrap
+    }
+
+    #radarBox .phead {
+      gap: 6px
+    }
+
+    #radarBox .phead .lbl {
+      min-width: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      letter-spacing: .08em
+    }
+
+    .rng b {
+      white-space: nowrap;
+      min-width: 3.6em;
+      text-align: center
+    }
+
     /* Accessibilité : trois signaux indépendants */
     @media (prefers-reduced-motion: reduce) {
       .modal.open, .modal.open .card, .toast {
