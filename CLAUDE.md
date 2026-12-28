@@ -32,8 +32,9 @@ The game is one file: `index.html`.
 4. **Online extension**: `<style>`, `#olModal`, `<script>` IIFE (see §9b). It loads after the combat extension and wraps the already-wrapped functions.
 5. **School & transport extension**: `<style>`, `#msModal`, `#tutPanel`, `#ctPanel`, `<script>` IIFE (see §9c). It uses `window.SKYWAY_COMBAT` (API exported by the combat extension).
 6. **Radio extension** (control tower ↔ pilot, §9e). Loads before the platform extension; wraps `onTouchdown`.
-7. **Design extension** (`<style>` + `<script>` before the platform extension): Apple-style interface pass (§8, « Interface design »).
-8. **Platform extension**, last before `</body>`: `<script>` IIFE for web ads and the mobile-app bridge (see §9d). It wraps on top of everything else.
+7. **Realism extension** (« EXTENSION RÉALISME », §4b): post-processing, water mirror, rain, lightning, vapour, spray, landing light. Wraps `renderFrame` and `onTouchdown`.
+8. **Design extension** (`<style>` + `<script>` before the platform extension): Apple-style interface pass (§8, « Interface design »).
+9. **Platform extension**, last before `</body>`: `<script>` IIFE for web ads and the mobile-app bridge (see §9d). It wraps on top of everything else.
 
 Site files next to `index.html` (static, served by GitHub Pages; the game never loads them at runtime):
 - `guide.html` (French player guide: features, aircraft, maps, controls, ILS/PAPI, missions, FAQ with `FAQPage` JSON-LD, two AdSense display slots) and `privacy.html` (privacy policy required by AdSense, AdMob and the app stores).
@@ -69,12 +70,15 @@ Site files next to `index.html` (static, served by GitHub Pages; the game never 
 **Ground layers:** `polygonOffset` factors go -1 (fields/clearing), -2 (asphalt), -3 (water, rubber deposits), -4 (paint), -5 (runway numbers).
 
 **Colour management** (shim at the top of the main script, mimics three r152+; critical):
+- With post-processing on (§4b) the scene is drawn in linear HDR (`renderer.toneMapping = NoToneMapping`) and the same ACES + grade runs in the composite pass; the rest of this list applies to direct rendering (Bas, or « Effets cinéma » off).
 - Rendering is linear with `outputEncoding = sRGBEncoding` and ACES Filmic tone mapping (`EXPOSURE` 0.82). The ACES function is wrapped with a light grade (+8 % saturation, slight contrast, warm highlights) in `ShaderChunk.tonemapping_pars_fragment`.
 - `Color.setHex/setStyle/setHSL` take **sRGB** and store linear; `getHex/getStyle/getHSL` return sRGB. `setRGB`, `fromArray` and raw float arrays are **linear**: convert with `.convertSRGBToLinear()` when the values are sRGB (e.g. palette arrays / 255).
 - Every `THREE.CanvasTexture` defaults to `sRGBEncoding` (colour). Data textures (bump, detail multipliers, masks, noise) must set `t.encoding = THREE.LinearEncoding` (see `TEX.detail`, `skinTex` bump, `dataTex(…, linear = true)`).
 - Additive, Points and Sprite materials get `toneMapped = false` automatically (`Material.setValues` hook); set it by hand on emissive "light" MeshBasic materials (`MAT.edgeLight`, `thrLight`, `alsLight`, lenses).
 - A custom `ShaderMaterial` must end with `#include <tonemapping_fragment>` and `#include <encodings_fragment>` (and the fog chunks if `fog: true`), or it renders too dark.
 - Fog is applied in linear space **before** tone mapping (the shim reorders `ShaderLib` fragment shaders) and the fog chunks are replaced by an atmospheric height fog (§4).
+- r128's program cache key contains the **text** of `onBeforeCompile`, not the values it closes over: two materials built by the same function with different parameters silently share one shader. Set `customProgramCacheKey` (`makeWaterMat`, `facadeMat`, `streetMat`).
+- Surfaces that must darken at night cannot be `MeshBasicMaterial` (paint, numbers, foam were moved to Lambert).
 - r128 reuses one program per material: every `InstancedMesh` sharing a material must agree on having an `instanceColor` (call `setColorAt` on all of them), otherwise the frame throws `Cannot read properties of null (reading 'isInterleavedBufferAttribute')`.
 
 ## 4. World: maps, terrain, scenery
@@ -124,10 +128,11 @@ Site files next to `index.html` (static, served by GitHub Pages; the game never 
 - Terrain material (`terrainMaterial()`): per-pixel Phong with `map = buildColorMap()`. The colour map is one canvas over the whole grid (`GFX.cmap` px), colored per pixel by `terrainColor(palette, h, slope, noise, forest, out, nearWater)`, with farm plots painted on gentle lowland.
 - `onBeforeCompile` adds material detail on top of the colour map:
   - per-vertex `aSurf` = rock, snow, sand, forest weights (`terrainSurface`, same rules as `terrainColor`) and `aAO` (cavity: height minus the mean of ±2 cells, 0.68–1.08);
-  - `TEX.terDet` (RGBA detail luminance: grass, rock, sand, canopy) at 7 m and 37 m, rock in **triplanar** projection at 19 m and 150 m; `TEX.terN1` / `TEX.terN2` (slopes) perturb the normal in world space (`TERRAIN_HQ` define, all tiers except Bas). Fine detail fades out between 0.7 and 2.4 km, the 150 m rock layer stays to ~5 km;
+  - `TEX.terDet` (RGBA detail luminance: grass, rock, sand, canopy) at 7 m and 37 m, rock in **triplanar** projection at 19 m and 230 m (domain-warped, with strata); `TEX.terN1` / `TEX.terN2` (slopes) perturb the normal in world space (`TERRAIN_HQ` define, all tiers except Bas). Fine detail fades out between 0.7 and 2.4 km, the 230 m rock layer stays to ~5 km;
   - `TEX.detail` at ~270 m for large-scale variation, and cloud shadows (`TEX.cloudShadow`, offset `CLOUD.shadowOff` drifting with the 400 m wind).
 - Detail textures are generated once by `terrainDetailTextures()` (`tileNoise` = tileable value noise; 256 px, 512 on Ultra).
 - `buildWater`: per-tile quads at `SEA` on submerged cells, plus a frame of ocean beyond the grid. `MAT.water` / `MAT.lakeWater` (`makeWaterMat`) are rebuilt per map:
+  - Waves: `WAVES_GLSL` sums 9 wave trains (70 → 5 m) spread around the wind direction, with whitecaps; on Élevé / Ultra the sea also samples the planar mirror (`WATER.mirror`, §4b).
   - MeshStandard (roughness 0.07, Fresnel sky reflection through the environment map, sun glint) with `onBeforeCompile`: two scrolling normal maps (`TEX.waterN`, 170 m and 43 m, amplitude fading with distance), colour from `WATER.depth` (per-map texture of water depth on the grid, 1 = 25 m; lakes get a bowl profile), shore foam where depth < ~2 m, transparency only right at the shore. `WATER.time` = `simT`.
 - `buildLakes`: discs + sand rings at `l.y`.
 - `buildFields`: crisp textured field meshes, only on exactly flat ground, one merged mesh per `TEX.fields` texture.
@@ -143,6 +148,7 @@ Site files next to `index.html` (static, served by GitHub Pages; the game never 
   - Zoning by distance ratio t: metro towers (t < 0.2, 70–200 m, first block = a 240–290 m landmark), offices (< 0.45), mid-rise (< 0.7), houses; city/town/village scale down; villages get a church. 7 % of blocks are parks (green quad + trees). Suburb density = `GFX.city` (0.45 Bas … 1 Élevé/Ultra), villages ×0.45.
   - `obstacleCap(x, z, gy)` caps every building under a 2° approach surface (widening 15 %) out to 6 km from each runway end, and under a lateral slope beside the runways; buildings that would be under 3 m are skipped. Approaches stay at least ~50 m above roofs.
   - Rendering per city: one `InstancedMesh` each for office facades (`MAT.bldgOffice`), other facades (`MAT.bldgFlat`), roof prisms (`GEO.roof`, `MAT.roof`) and park trees, plus one merged mesh for the street blocks (`MAT.cg_<kind>`, one block per texture tile) and one for parks; hand-set bounding sphere for culling; red obstruction lights (`aidPoints`) on buildings over 110 m.
+  - Night and streets: `facadeMat` lights a share of the windows at night; on Élevé / Ultra windows closer than 420 m show a room behind the glass (`fRoom`, interior mapping). `streetMat` draws shader-only traffic (headlights / tail lights at night), street lamps and wet asphalt. No extra meshes.
   - Facade shader (`facadeMat`): the UVs are rescaled by the instance scale, so one texture tile = one bay × one floor at any building size; top faces get a flat roof colour (tint varies per building).
     - Facade textures (`facadeTex`, 128 px) carry a window mask in alpha (255 = glass, 128 = wall). From Moyen up the material is a MeshStandard with the sky reflection: glass windows smooth and reflective (offices 0.05 roughness / 0.7 metalness), walls matte. Lambert on Bas.
     - Per-window brightness variation (hash of floor/bay and building), darker wall base (fake ambient occlusion over the first 7 m). Per-instance colours tint the facades.
@@ -164,6 +170,21 @@ Site files next to `index.html` (static, served by GitHub Pages; the game never 
 - Deck texture: 256 × 1024 canvas (top = stern, left = starboard).
 - Vallée's carrier was turned from h = π/2 to h = 0: with its stern toward the land, the straight-in approach crossed an 800 m cliff 2.5 km out. Now approach and catapult are both over the sea.
 - Touchdown aim point `CV.TDZ` (−82, between the 2nd and 3rd wires): the ICLS glide path (3.5°) and the meatball refer to it. Meatball on a port sponson (+X) at `CV.MB_Z` (−78), see §8 « Landing aids ».
+
+## 4b. Time of day, sky and cinematic rendering
+**Settings:** `ENVS = DB.settings.env = {time, sky, fx}` (`envSettings`; default `dore`, `clair`, `true`), changed with `setEnv({...})` and shown in the T window (« Heure », « Ciel », « Effets cinéma »; the wind presets are under « Vent »). URL overrides: `?time=jour|apres|dore|crep|nuit`, `?sky=clair|pluie|orage`, `?fx=0|1`. Visual only: the sky does not change wind or turbulence, and it is not shared online.
+
+**State:** `SKY_TIMES` × `SKY_WX` → `setSkyColors()` → `ENV {night, wet, rain, ex, sunI, hemiI, top, hz, cSun, cAmb, cl}`, sun direction, lights, fog, exposure. Shaders read the shared `ENVU` uniforms (`envSun, envSunCol, envDisc, envP` [x, y disc edges, z night, w wet], `envFog`): r128 clones uniforms by reference for plain objects, so changing them updates every material without recompiling. Stars and moon are part of the sky dome.
+- `wetMat()` = runway / apron material (puddles when wet; Lambert on Bas). `RWY_GLOW` / `MAT.rwyGlow` = runway light halos.
+
+**`renderFrame(dt)`** is what `animate` calls instead of `renderer.render`. The realism extension wraps it:
+- Bas, or `fx` off: direct render. Moyen: HDR target (MSAA, half-float, depth texture), bloom, anamorphic streak, god rays, motion blur, ACES, vignette, grain. Élevé / Ultra: adds SSAO and the planar water mirror (`MIR`, a second render of the scene).
+- Motion blur is camera reprojection from depth; the player's aircraft stays sharp. Off with `prefers-reduced-motion`, which also dims lightning.
+- `RAIN` (instanced streaks around the camera, none in the cockpit), `BOLT` (lightning, delayed thunder), wingtip vapour, transonic vapour cone, spray on wet runways and low over water, tyre smoke, landing `SpotLight` at night with the gear down.
+- Afterburner: `flameMat` (combat extension) with Mach diamonds.
+- `window.SKYWAY_FX = {strike, postOn, _test}`.
+
+**Cost** (RTX 4060, Ultra, 2560×1440, before → after, GPU sync included): skyline 9.5 → 12.5 ms, runway 10.3 → 12.7 ms, ocean 6.9 → 12.3 ms; draw calls 388 → 507, 493 → 512, 275 → 422. Not measured on a phone.
 
 ## 5. Flight model (`updatePlane(dt)`, vector aerodynamics)
 **Ground**
@@ -362,7 +383,7 @@ Above `vfeOf(AC)` (= `AC.vfe` or 1.75·stall) the HUD shows « VITESSE VOLETS »
 - `openModal`, `closeAllModals` (pauses the sim and blurs the focused element), `showDialog(title, html, [[label, fn, primary]], cls)`, `toast(msg, type)`.
 - `renderPlan`, `startMission`, `renderAircraft`, `renderWeather`, `renderRecords`.
 
-**Main loop:** `animate()` → fixed-step physics → animatePlaneParts → truck / clouds / windsocks / particles → attitude and nav → camera → world → HUD → canvases → sound → render.
+**Main loop:** `animate()` → fixed-step physics → animatePlaneParts → truck / clouds / windsocks / particles → attitude and nav → camera → world → HUD → canvases → sound → `renderFrame` (§4b).
 - Fixed step: an accumulator runs `physicsStep(1/120)` (simT + updatePlane), max 12 steps per frame. When `RP.active`, `replayUpdate` runs instead. `recordTick` runs after the physics steps.
 - Rendering interpolates the plane pose between the last two physics steps and restores the true pose right after `render`. Interpolation is skipped if the plane moved > 30 m (teleport).
 
@@ -437,7 +458,7 @@ Above `vfeOf(AC)` (= `AC.vfe` or 1.75·stall) the HUD shows « VITESSE VOLETS »
 DB = {
   flights[],
   best{maxAlt, maxSpeed, longest, softest},
-  settings{invert, sound, ac, gfx, dynRes, map, pilot, room, wx{preset, from, base, gust, turb}, ctl{p, r, y, dead, expo, tilt}, audio{master, eng, radio, voice, tts, subs, range, mic: 'ptt'|'open'|'off'}, touch{scale, op, pos{id: {x, y (screen fractions), s, hide}}}},
+  settings{invert, sound, env{time, sky, fx}, ac, gfx, dynRes, map, pilot, room, wx{preset, from, base, gust, turb}, ctl{p, r, y, dead, expo, tilt}, audio{master, eng, radio, voice, tts, subs, range, mic: 'ptt'|'open'|'off'}, touch{scale, op, pos{id: {x, y (screen fractions), s, hide}}}},
   combat{unlocked, unlockedSol, best{levelId: {score, stars, time, ac}}, ac, start('base'|'carrier')},
   school{done{lessonId: {date, time}}},
   career{money, contracts, pax, kg, failed}
@@ -597,7 +618,7 @@ DB = {
 - Scenery must go in `worldGroup` (not `scene`), or it survives map changes and leaks.
 - `surfaceAt` and `deckAt` return shared objects (`SURF`, `DK`); copy the fields before calling them again.
 - Map generation is synchronous: ~70 ms for heights, plus the color map (~0.2 s at 1024 px, more at 2048), plus the cities (the Métropole has ~10 000 buildings). In software rendering (SwiftShader) a full `loadMap` takes 0.75–1.5 s. `switchMap` shows `#loading` first.
-- Realism pass (colour management, sky/fog, clouds, water, terrain detail, vegetation, glass, airports): draw calls equal or lower than before (headless, one frame near an airport: Élevé 150–231 vs 175–244, Bas 114–162 vs 115–157), map loads unchanged; startup ~+1 s in SwiftShader (mostly compiling the richer shaders). Per-pixel cost is higher (terrain HQ ≈ 16 texture fetches, PBR water and glass); dynamic resolution absorbs it. Before/after screenshots: a fixed shot set rendered headless (`probe_shot2.js` / `shots.ps1` in the scratchpad).
+- First realism pass, before §4b (colour management, sky/fog, clouds, water, terrain detail, vegetation, glass, airports): draw calls equal or lower than before (headless, one frame near an airport: Élevé 150–231 vs 175–244, Bas 114–162 vs 115–157), map loads unchanged; startup ~+1 s in SwiftShader (mostly compiling the richer shaders). Per-pixel cost is higher (terrain HQ ≈ 16 texture fetches, PBR water and glass); dynamic resolution absorbs it. Before/after screenshots: a fixed shot set rendered headless (`probe_shot2.js` / `shots.ps1` in the scratchpad).
 - City materials and geometries (`MAT.bldgOffice`, `MAT.bldgFlat`, `MAT.roof`, `MAT.park`, `MAT.parkTree`, `MAT.cg_*`, `GEO.bldg`, `GEO.roof`, `GEO.parkTree`) are created once by `cityMats()` and kept across maps; each city's instanced meshes use geometry clones (disposed with the map).
 - Enemy units, bullets and missiles ignore buildings (combat only runs on Vallée, whose towns are away from the mission areas).
 - Headless Edge does not run requestAnimationFrame. Test physics by calling `physicsStep(1/120)` in a loop.
