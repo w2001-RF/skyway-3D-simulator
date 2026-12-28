@@ -62,6 +62,8 @@ Site files next to `index.html` (static, served by GitHub Pages; the game never 
 - Wind vector (toward) = `(sin b, 0, −cos b) · speed`.
 
 **Three.js r128 gotchas**
+- `cameraPosition` is only sent to Phong / Standard / Shader materials, not to Lambert / Basic (it stays 0 there): in shared chunks derive the camera from `viewMatrix` (see `fog_fragment`).
+- `renderer.render` draws into the current target: call `setRenderTarget(null)` before a direct render when an earlier pass left its own target active.
 - Object `lookAt` points local +Z at the target.
 - For enemy orientation use `Matrix4.lookAt(pos+fwd, pos, up)`.
 - InstancedMesh culling uses the geometry bounding sphere only: either set `frustumCulled = false` (`instanced()`), or give each mesh its own geometry clone with a hand-set `boundingSphere` (`buildTrees`).
@@ -114,7 +116,8 @@ Site files next to `index.html` (static, served by GitHub Pages; the game never 
   - each city disc (r + 40 m + one cell) to `c.y`, blending over 500 m, but only where the relief is above `SEA − 1`: rivers and bays stay water inside cities (quays), unless `fill: true` (fjord towns cut a terrace into the walls);
   - each airport rectangle (local lx −140…90, |lz| ≤ 740, plus one cell) to `ap.y`, blending over 650 m;
   - the sea under each carrier to at least −40 m.
-- Grid: `GFX.terrN` cells per side over ±`TER.E` (`E = world + MARGIN`). Cells are about 100 m on Élevé.
+- Before flattening, `sculpt()` adds fractal ridges (domain-warped, only on relief that is high and steep) then droplet erosion (deterministic, N²·0.55 drops); water is untouched. Nothing is raised under the runway approaches (7 km), and bumps under 40 m that poke into the 3° path within 3.5 km are shaved. After changing the relief, compare the clearance under a 3° path at every runway end with the previous version.
+- Grid: `GFX.terrN` cells per side over ±`TER.E` (`E = world + MARGIN`). Cells are about 85 m on Élevé.
 - `terrainHeight(x,z)` interpolates on the SAME triangles as the mesh (diagonal (i+1,j)–(i,j+1)), so physics and render match exactly. `terrainGrad` gives the slope.
 - `prepareGrids` adds per-vertex `TER.SL` (slope), `TER.FO` (forest density) and `TER.WN` (near water); `sampleGrid` reads them bilinearly.
 - `SEA = −2`. Terrain below `SEA` is water.
@@ -141,6 +144,7 @@ Site files next to `index.html` (static, served by GitHub Pages; the game never 
   - Vertex colours bake the crown shading; `aTrunk = 1` keeps trunks untinted. `vegMaterial` sways crowns in the vertex shader (`VEG.time`, `VEG.wind` from the ground wind).
   - Each tile's cloned geometry gets a hand-set `boundingSphere`, so camera and shadow culling work.
   - Count = `GFX.treeDen` per km² × `MAP.trees`, capped by `GFX.treeMax`, accepted with probability `FO^2.2` (dense forests, few isolated trees). Bas uses fewer cones / crown lumps.
+- Vegetation LOD (`VEG.lod`, `updateVegetation`, called by `updateWorld`): each tree tile swaps to a ~10-triangle geometry (`vegFar`) beyond ~900 m + its radius. Dense forest (`FST`, Élevé / Ultra, radius `GFX.forest` 700 / 1100 m): 150 m cells of up to 256 trees, seeded per cell, pooled, 5 new cells per frame, trees grow in at the edge of the circle; none on desert maps. `buildRocks` = instanced boulders on slopes (not on Bas), hidden beyond ~1.7 km.
 - Airports: `buildAirport(ap)` (group at `ap.y`, windsock at `ap.y`, a PAPI at each end, tower, hangar). Desert maps use `MAT.clearingSand`. Carriers use `buildCarrier(ap)` (with a meatball).
   - Detail sub-group (registered in `AP_DETAIL`, hidden beyond 3.5 km by `updateAirportLOD`): tyre-rubber decals on both touchdown zones (`MAT.rubber`), approach lights on poles every 30 m over 300 m with a crossbar at 150 m (`MAT.alsLight`), an arched corrugated hangar (`MAT.hangarMetal`), a glazed terminal (one-instance `InstancedMesh` with the city office facade, `instanceColor` set).
 - Cities (`CITIES`, `buildCities` → `buildCity(c)`, after the airports so `obstacleCap` sees them):
@@ -184,7 +188,17 @@ Site files next to `index.html` (static, served by GitHub Pages; the game never 
 - Afterburner: `flameMat` (combat extension) with Mach diamonds.
 - `window.SKYWAY_FX = {strike, postOn, _test}`.
 
-**Cost** (RTX 4060, Ultra, 2560×1440, before → after, GPU sync included): skyline 9.5 → 12.5 ms, runway 10.3 → 12.7 ms, ocean 6.9 → 12.3 ms; draw calls 388 → 507, 493 → 512, 275 → 422. Not measured on a phone.
+**Second pass (volumetrics, sea, aircraft):**
+- Clouds and valley fog are ray-marched on Élevé / Ultra (`VOL` → `VTAA` temporal → `MIX` upsample), at a third / half resolution. Coverage `CW` / `cwCov` is shared with the ground cloud shadows and the light shafts. The puff sprites (`CLOUD.mesh`) are hidden while volumetrics are on; Moyen, Bas and fx off still use them. The marcher steps back when it enters a cloud after long empty steps (otherwise horizontal stripes).
+- Sea (all but Bas, needs `EXT_color_buffer_float`): `ocean()` sums 2 × 44 JONSWAP waves into two tiling slope textures (520 m, 71 m). It only affects shading: the water mesh stays flat. `waterSSR` / `acScreen` reflect the previous frame (`R.prev`, colour + linear depth); hits at or below sea level are rejected.
+- Fog colour follows the sky gradient with elevation (`envTop`), so far peaks fade into the sky behind them.
+- Aircraft materials go through `acMat` (rim light, own soft shadow map `acSh` drawn by `planeShadow()` on layer 5, AO, canopy reflections). `skinTex` returns `{map, nrm, orm}`.
+- Jet cockpit (`jetPanel`, `drawJetCockpit`): three live screens and a collimated HUD on layer 6, drawn after the clouds (`hudLayer`) so that only its strokes feed the bloom.
+- Particles: `burnerTick` (afterburner flames, engine smoke), `puff` / `trail` (missiles, flares) all use the `FXG` pools; `cones` = nested vapour cones (Mach 0.72–1.03 or high g).
+- Motion blur lengthens with `rush` (speed × low height or afterburner).
+- Cost of this pass (RTX 4060, Ultra, 2560×1440, golden hour, before → after): skyline 12.3 → 13.8 ms, runway 11.9 → 13.3, ocean 11.7 → 17.6, forest 15.0 → 16.7. Élevé: 9.3–13.8 ms. Not measured on a phone.
+
+**Cost of the first pass** (RTX 4060, Ultra, 2560×1440, before → after, GPU sync included): skyline 9.5 → 12.5 ms, runway 10.3 → 12.7 ms, ocean 6.9 → 12.3 ms; draw calls 388 → 507, 493 → 512, 275 → 422. Not measured on a phone.
 
 ## 5. Flight model (`updatePlane(dt)`, vector aerodynamics)
 **Ground**
@@ -395,8 +409,8 @@ Above `vfeOf(AC)` (= `AC.vfe` or 1.75·stall) the HUD shows « VITESSE VOLETS »
   - GeForce / Radeon RX / Apple M → high.
   - RTX x060+ / RX x700+ / M Max → ultra.
 - `GFX_TIERS[tier]` = `{pr, prMin, aa, shadows, shadowSize, soft, box, aniso, fog, terrN, cmap, tex, treeDen, treeMax, fields, clouds, puffs, city}`.
-  - Fog far = `GFX.fog` (2800–5200 m), camera far = fog + 1500.
-  - `terrN` = terrain grid resolution (160–352). `cmap` = ground color texture (1024/2048).
+  - Fog far = `GFX.fog` (2800–7600 m), camera far = fog + 1500.
+  - `terrN` = terrain grid resolution (160–480). `cmap` = ground color texture (1024/2048).
   - The physics uses the same grid, so terrain detail depends on the tier. `GFX` is the resolved tier, available as a global (the combat extension reads `GFX.puffs`).
 - Choice: `DB.settings.gfx` (`'auto'` or a tier id). The `?gfx=` URL parameter overrides it, which still works when localStorage is blocked. `setGfx(id)` confirms with the user, then reloads the page, because scene counts and MSAA are fixed at init.
 - Renderer: `antialias: GFX.aa`, `powerPreference: 'high-performance'` (selects the discrete GPU on dual-GPU laptops). sRGB output + ACES (§3). Lights: `hemiLight` 0.62, `sunLight` 2.35. Shadows are off on low; PCF on medium, PCFSoft above. Anisotropy is capped by `GFX.aniso`.
@@ -420,7 +434,7 @@ Above `vfeOf(AC)` (= `AC.vfe` or 1.75·stall) the HUD shows « VITESSE VOLETS »
 - `crash()` calls `crashStart()` (wrapped in try / catch: a graphics failure still shows the dialog). The plane stays visible as a rigid wreck (`wreckStep`, ≤ 1/60 s steps from `crashTick` in `animate`, **independent of `S.paused`** so the animation continues behind the « Crash » dialog; `userPaused` / ad pause stop it): impact velocity kept, gravity, bounces (restitution 0.2), sliding friction 8 m/s², tumbling, terrain normal from `terrainGrad`, deck, water (splash, floats 3 s then sinks, no fire).
 - `charPlane()` swaps all materials of the model for charred clones (the originals are shared with the template, never edit them) and hides Points / flames; `shedParts()` detaches ailerons, elevator, rudders, props, gear and flaps (`scene.attach`) as ballistic debris; `spawnShards()` adds panel shards in livery colours. `crashClear()` restores everything (parts back to their parents, original materials, hidden objects) and is called by `placeAtAirport` and `setAircraft`.
 - `bigImpact()` at the first ground contact: fireball (size from impact speed), dust ring, sparks, black smoke column, shockwave ring, scorch decal, `Snd.crash`. A mid-air breakup (airborne crash: overspeed) falls burning with a smoke trail and explodes on impact. Fire level depends on remaining fuel; the wreck burns ~25 s at full strength, fades by ~80 s, smokes ~2 min; `CRASHFX.fireSnd` drives the fire crackle loop.
-- Particles: two `FxPool`s (`FXG.smoke` normal blending, `FXG.fire` additive, 1500 / 800 slots, half on Bas) = `THREE.Points` with a small shader (size in world metres, colours in display space, no tone mapping). `fxUpdate(dt)` runs every frame.
+- Particles: two `FxPool`s (`FXG.smoke` normal blending, `FXG.fire` additive, 1500 / 800 slots, half on Bas, double on Élevé / Ultra) = `THREE.Points` with a small shader (size in world metres, colours in display space, no tone mapping). `fxUpdate(dt)` runs every frame.
 - `crashCam`: orbit around the wreck, pulling back, with impact shake, replaces every camera mode while `S.crashed && CRASHFX.active`. The dialog waits for the impact + 1.8 s (7 s at most).
 - r128 has no `Quaternion.random()`; `Snd.tone` is a method (the cockpit filter is `Snd.lp`).
 
