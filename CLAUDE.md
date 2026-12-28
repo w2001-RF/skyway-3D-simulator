@@ -41,7 +41,7 @@ Site files next to `index.html` (static, served by GitHub Pages; the game never 
 - `favicon.svg`, `icon-192.png`, `icon-512.png`, `apple-touch-icon.png`, `manifest.webmanifest` (installable PWA, landscape, fullscreen).
 - `og-image.png` (1200×630 share image: Métropole skyline + title), `hero.png` (same shot without text, guide header).
 - `sitemap.xml`, `robots.txt`.
-- `mobile/`: Expo SDK 57 app (see §9d and `mobile/README.md`).
+- `mobile/`: Expo SDK 58 app (see §9d and `mobile/README.md`).
 
 ## 3. Conventions (critical, easy to break)
 **Axes and headings**
@@ -612,7 +612,7 @@ DB = {
 - Page → app: `window.ReactNativeWebView.postMessage(JSON)` with `{type: 'ready'}`, `{type: 'adBreak', name}` (same rules as the web ad breaks; the app applies its own cap and shows an AdMob interstitial), `{type: 'haptic', kind: 'crash'|'land'}`, `{type: 'privacyOptions'}`.
 - App → page: `window.SKYWAY_PLATFORM = {app, adBreak, back(), pause(), adShowing(on), privacyLink(on), _ad}`. `back()` dispatches Escape through `padKey`; `privacyLink(true)` adds a « Choix publicitaires » link to the help panel when AdMob requires a way to reopen the consent form.
 
-**`mobile/` (Expo SDK 57, React Native 0.86, TypeScript)**
+**`mobile/` (Expo SDK 58, React Native 0.88, TypeScript)**
 - `App.tsx`: landscape lock, hidden status / navigation bars, splash held until `ready` (12 s fallback), `initAds()`.
 - `src/GameScreen.tsx`: full-screen `react-native-webview` on `GAME_URL`, message handling, Android back button, background pause, haptics (`expo-haptics`), keep-awake, links other than the game page opened with `Linking`, offline / error overlay with retry.
 - `src/ads.ts`: UMP consent (`AdsConsent.requestInfoUpdate` → `loadAndShowConsentFormIfRequired` → `canRequestAds`), then `mobileAds().initialize()` and a preloaded `InterstitialAd`. Cap: none in the first 3 min, 4 min between ads (`src/config.ts`).
