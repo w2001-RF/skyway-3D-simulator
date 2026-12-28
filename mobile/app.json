@@ -62,7 +62,8 @@
         {
           "hidden": true
         }
-      ]
+      ],
+      "expo-status-bar"
     ]
   }
 }
