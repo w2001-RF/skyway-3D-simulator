@@ -10,7 +10,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <title>SKYWAY · Simulateur de vol 3D gratuit dans le navigateur</title>
   <!-- SEO : l'URL canonique suit l'hébergement GitHub Pages (à changer avec un domaine personnalisé, avec og:url, og:image, sitemap.xml) -->
-  <meta name="description" content="Simulateur de vol 3D gratuit, sans installation : 9 avions (école, ligne, cargo, chasse), 7 cartes avec villes et relief, porte-avions, ILS, école de pilotage, missions de transport et de combat, multijoueur en ligne.">
+  <meta name="description" content="Simulateur de vol 3D gratuit, sans installation : 19 avions (école, ligne, hydravions, chasse), 7 cartes avec villes et relief, porte-avions, ILS, école de pilotage, missions de transport et de combat, multijoueur en ligne.">
   <meta name="robots" content="index, follow, max-image-preview:large">
   <meta name="author" content="w2001-RF">
   <meta name="theme-color" content="#0b1118">
@@ -22,7 +22,7 @@
   <meta property="og:site_name" content="SKYWAY">
   <meta property="og:locale" content="fr_FR">
   <meta property="og:title" content="SKYWAY · Simulateur de vol 3D gratuit">
-  <meta property="og:description" content="Pilotez 9 avions sur 7 cartes 3D avec villes, montagnes et porte-avions. École de pilotage, transport, combat et multijoueur, directement dans le navigateur.">
+  <meta property="og:description" content="Pilotez 19 avions sur 7 cartes 3D avec villes, montagnes et porte-avions. École de pilotage, transport, combat et multijoueur, directement dans le navigateur.">
   <meta property="og:url" content="https://w2001-rf.github.io/skyway-3D-simulator/">
   <meta property="og:image" content="https://w2001-rf.github.io/skyway-3D-simulator/og-image.png">
   <meta property="og:image:width" content="1200">
@@ -30,7 +30,7 @@
   <meta property="og:image:alt" content="Avion SKYWAY en vol au-dessus de la ville de Grand-Lumière">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="SKYWAY · Simulateur de vol 3D gratuit">
-  <meta name="twitter:description" content="9 avions, 7 cartes 3D, école de pilotage, missions et multijoueur, dans le navigateur.">
+  <meta name="twitter:description" content="19 avions, 7 cartes 3D, école de pilotage, missions et multijoueur, dans le navigateur.">
   <meta name="twitter:image" content="https://w2001-rf.github.io/skyway-3D-simulator/og-image.png">
   <meta name="google-adsense-account" content="ca-pub-3344053538816400">
   <script type="application/ld+json">
@@ -1415,6 +1415,7 @@
     body.replay #pfd,
     body.replay #nav,
     body.replay #help,
+    body.replay #cbPanel,
     body.replay #touchPad .tc {
       opacity: .3;
       pointer-events: none
@@ -2004,6 +2005,10 @@
         <td>Volets (0 · décollage · atterrissage)</td>
       </tr>
       <tr>
+        <td><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>7</kbd> <kbd>9</kbd></td>
+        <td>Cobra · Kulbit · Tonneau · Looping · Immelmann</td>
+      </tr>
+      <tr>
         <td><kbd>T</kbd> · <kbd>M</kbd> · <kbd>L</kbd></td>
         <td>Avion · Carte · Records</td>
       </tr>
@@ -2326,6 +2331,21 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
         pitch: 0.55, roll: 0.75, yaw: 0.25, gMax: 2.8, stab: 2.0, ctlRate: 2.2,
         fuelBase: 0.012, fuelThr: 0.11, retract: true, reverse: 0.55, xwind: 15, rpmMax: 9200, snd: 1.5, cap: { pax: 70, kg: 2500 },
         look: { span: 24, chord: 3.0, wingY: -0.45, len: 21, r: 1.2, body: '#f4f6f8', stripe: '#1d4ed8', pin: '#f59e0b', wing: 0xd5dbe3, twin: true, fan: true, pax: true }
+      },
+      // Amphibies : water = hauteur du centre de l'avion au-dessus de l'eau à l'arrêt (§ « Hydravions »). Sur l'eau, le train doit être rentré.
+      pelican: {
+        id: 'pelican', name: 'Pélican', role: 'Hydravion à flotteurs · amphibie', water: 1.12,
+        stall: 23, vr: 27, thrust: 6.6, drag: 0.0016, gearDrag: 0.12, vne: 78, vle: 65,
+        pitch: 1.0, roll: 1.4, yaw: 0.5, gMax: 4.2, stab: 1.8, ctlRate: 4,
+        fuelBase: 0.01, fuelThr: 0.12, retract: true, reverse: 0.3, xwind: 7, rpmMax: 2500, snd: 0.95, cap: { pax: 3, kg: 320 },
+        look: { span: 12, chord: 1.8, wingY: 0.85, len: 7.6, r: 0.78, body: '#f6f7f9', stripe: '#0e7490', pin: '#f97316', wing: 0xf6f7f9, float: true }
+      },
+      cormoran: {
+        id: 'cormoran', name: 'Cormoran', role: 'Hydravion bimoteur à coque · amphibie', water: 0.92,
+        stall: 32, vr: 38, thrust: 8.2, drag: 0.0008, gearDrag: 0.25, vne: 112, vle: 72,
+        pitch: 0.8, roll: 1.0, yaw: 0.35, gMax: 3.5, stab: 1.8, ctlRate: 2.8,
+        fuelBase: 0.018, fuelThr: 0.19, retract: true, reverse: 0.55, xwind: 11, rpmMax: 2400, snd: 0.8, cap: { pax: 8, kg: 3200 },
+        look: { span: 22, chord: 3.0, wingY: 1.12, len: 14.5, r: 1.15, body: '#f4b81c', stripe: '#c8261d', pin: '#f7f7f7', wing: 0xf4b81c, twin: true, ttail: true, hull: true }
       },
     };
     const vmaxOf = a => Math.sqrt(a.thrust / (a.drag * (1 + (a.retract ? 0 : a.gearDrag))));
@@ -2853,6 +2873,7 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
       refueling: false, braking: false, terrainWarn: false, gearWarn: false, home: 'VAL', groundY: 0,
       cat: false, catHold: 0, trap: null,                 // porte-avions : catapulte, brin d'arrêt accroché
       ctl: { p: 0, r: 0, y: 0 }, gearPos: 1, gearTarget: 1, reverse: false,
+      water: false, mv: null, canopy: 0, abrk: 0,          // à flot, manœuvre automatique, verrière, aérofrein
       flapPos: 0, flapTarget: 0,                          // volets : 0 rentrés, 0,5 décollage, 1 atterrissage
       wAir: 0, wave: 0, turbLevel: 0, head: 0, cross: 0, drift: 0, windSpd: 0, windFrom: 0,
       vel: new THREE.Vector3(), prevVel: new THREE.Vector3(),
@@ -3565,7 +3586,7 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
           q = acPM * vec4(o + r * t, 1.0); u = q.xy / q.w * 0.5 + 0.5;
           if (q.w < 0.5 || u.x < 0.0 || u.x > 1.0 || u.y < 0.0 || u.y > 1.0) return vec4(0.0);
           d = textureLod(acPrev, u, 0.0).a;
-          if (d < q.w && q.w - d < (t - tp) * 1.6 + 2.0 && cameraPosition.y + (o.y + r.y * t - cameraPosition.y) * d / q.w > o.y + 1.0 + 0.004 * d) {
+          if (d > 45.0 && d < q.w && q.w - d < (t - tp) * 1.6 + 2.0 && cameraPosition.y + (o.y + r.y * t - cameraPosition.y) * d / q.w > o.y + 1.0 + 0.004 * d) {
             float a = tp, b = t; for (int k = 0; k < 4; k++) { float m = (a + b) * 0.5; q = acPM * vec4(o + r * m, 1.0); u = q.xy / q.w * 0.5 + 0.5; if (textureLod(acPrev, u, 0.0).a < q.w) b = m; else a = m; }
             break;
           }
@@ -4489,7 +4510,7 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
       plan.from = AIRPORTS[0].id; plan.to = AIRPORTS[1].id; plan.wps = [];
       S.home = AIRPORTS[0].id; mapView.fitted = false;
       fillAirportSelects();
-      placeAtAirport(S.home);
+      placeHome(S.home);
       scatterClouds(plane.position.x, plane.position.z);
     }
     // Changement de carte depuis l'interface : écran de chargement le temps de générer le relief
@@ -5184,7 +5205,7 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
     const upperY = (f, h) => (0.5 - 0.5 * f) * h, lowerY = (f, h) => (0.5 + 0.5 * f) * h;
 
     // ════════════════════════ Avions civils ════════════════════════
-    const REGS = { alouette: 'F-GALO', sirocco: 'F-HSRC', faucon: 'F-AFCN', atlas: 'F-RATL', mistral: 'F-WMST', condor: '62-CD' };
+    const REGS = { alouette: 'F-GALO', sirocco: 'F-HSRC', faucon: 'F-AFCN', atlas: 'F-RATL', mistral: 'F-WMST', condor: '62-CD', pelican: 'F-HPEL', cormoran: 'F-ZBCM', alcyon: '53-AL' };
     function paintCivilBody(ac, sec, ex, o) {
       const L = ac.look, reg = REGS[ac.id] || 'F-XSKY', dark = luma(L.body) < 0.45;
       return skinTex(512, 512, (g, b, w, h) => {
@@ -5304,6 +5325,44 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
       });
     }
 
+    // Hydravions : deux flotteurs à redan (L.float) ou coque en V sous le fuselage avec ballonnets d'aile (L.hull), aile sur mât (L.parasol)
+    const FLOAT_X = 1.35;
+    function buildFloats(K, L, o) {
+      const { trimB, trimA, A, wingZ, tip } = o, len = L.len, r = L.r;
+      if (L.float) for (const sd of [-1, 1]) {
+        const x = sd * FLOAT_X, y = -1.06;
+        const fore = smoothSec([[wingZ - 0.35, .33, .37, 0], [wingZ + 0.8, .35, .37, 0], [len * .42, .32, .33, .03], [len * .56, .2, .22, .12], [len * .64, .03, .05, .24]], 4);
+        const aft = smoothSec([[-len * .5, .07, .08, .26], [-len * .34, .2, .19, .15], [wingZ - 0.35, .31, .3, .06]], 4);
+        K.add(loftGeo(fore, 22, 1.7), trimB, x, y, 0); K.add(loftGeo(aft, 22, 1.8), trimB, x, y, 0);
+        K.add(loftGeo(fore.map(q => [q[0], q[1] * 1.012, q[2] * 1.012, q[3]]), 6, 1.7, 0.4, 0.6), trimA, x, y, 0);                    // pont peint
+        K.add(rbox(0.05, 0.4, 0.34, 0.02), trimA, x, y - 0.02, -len * 0.5 - 0.1);                                                    // gouvernail
+        for (const [z0, z1] of [[len * 0.3, len * 0.24], [-len * 0.06, wingZ - 0.5]]) {
+          rod(K, trimB, V3(x, y + 0.25, z0), V3(sd * r * 0.62, -r * 0.5, z1), 0.05, 0.45);
+          rod(K, A.steel, V3(sd * FLOAT_X, y + 0.3, z0), V3(-sd * r * 0.3, -r * 0.8, z1), 0.022);
+        }
+        rod(K, trimB, V3(x, y + 0.25, -len * 0.06), V3(sd * r * 0.62, -r * 0.5, len * 0.2), 0.035, 0.45);
+        for (const z of [len * 0.5, -len * 0.25]) rod(K, A.steel, V3(x - 0.12, y + 0.36, z), V3(x + 0.12, y + 0.36, z), 0.03);          // taquets
+      }
+      if (L.float) for (const z of [len * 0.3, -len * 0.06]) rod(K, trimB, V3(-FLOAT_X, -0.86, z), V3(FLOAT_X, -0.86, z), 0.04, 0.5);
+      if (L.hull) {
+        const st = -len * 0.04, k = r;
+        const fore = smoothSec([[st, 1.02 * k, .74 * k, -.62 * k], [len * .16, 1.03 * k, .72 * k, -.6 * k], [len * .34, .96 * k, .66 * k, -.52 * k], [len * .47, .7 * k, .52 * k, -.4 * k], [len / 2 + 1.0 * k, .24 * k, .26 * k, -.28 * k]], 4);
+        const aft = smoothSec([[-len * .44, .12 * k, .16 * k, .3 * k], [-len * .28, .5 * k, .5 * k, -.12 * k], [st, .9 * k, .72 * k, -.44 * k]], 4);
+        K.add(loftGeo(fore, 28, 1.45), trimB); K.add(loftGeo(aft, 28, 1.6), trimB);
+        for (const sd of [-1, 1]) for (let i = 0; i < fore.length - 1; i++) { const a = fore[i], b = fore[i + 1]; rod(K, trimA, V3(sd * a[1], a[3], a[0]), V3(sd * b[1], b[3], b[0]), 0.05); }   // bouchains
+        for (const sd of [-1, 1]) {   // ballonnets de bout d'aile
+          const q = tip(0.86), x = sd * q.p.x, z = q.p.z - q.c * 0.45, yb = -0.38;
+          K.add(loftGeo(smoothSec([[z - 1.15, .04, .06, .12], [z - .5, .22, .24, .03], [z + .35, .27, .3, 0], [z + .95, .16, .18, .08], [z + 1.25, .02, .03, .16]], 4), 18, 1.8), trimA, x, yb, 0);
+          for (const dz of [-0.4, 0.4]) rod(K, trimB, V3(x, yb + 0.2, z + dz), V3(x, q.p.y - 0.05, z + dz * 1.1), 0.055, 0.4);
+          rod(K, trimB, V3(x, yb + 0.25, z), V3(x - sd * 1.5, q.p.y - 0.05, z), 0.035, 0.4);
+        }
+      }
+      if (L.parasol) {   // aile haute posée sur un mât caréné, contrefiches vers la coque
+        const y0 = o.topAt(wingZ) - 0.15;
+        K.add(foilGeo([{ p: V3(0, y0, wingZ + 1.7), c: 3.6, t: 0.34, u: 0.5, cd: NZ, td: AX }, { p: V3(0, L.wingY + 0.05, wingZ + 1.4), c: 3.1, t: 0.36, u: 0.5, cd: NZ, td: AX }], 0, 1, 8), trimB);
+        for (const sd of [-1, 1]) for (const dz of [0.7, -0.7]) rod(K, trimB, V3(sd * r * 0.9, r * 0.15, wingZ + dz), V3(sd * L.span * 0.24, L.wingY, wingZ + dz * 0.8), 0.06, 0.45);
+      }
+    }
     function buildCivil(ac) {
       const L = ac.look, A = airMats(), root = new THREE.Group(), K = kit();
       const len = L.len, r = L.r, span = L.span, s = span / 2, c = L.chord, twin = !!L.twin, high = L.wingY > 0, ttail = !!L.ttail;
@@ -5383,6 +5442,7 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
 
       // ── Aile, haubans, tube de Pitot, phare
       const tip = buildWing(root, K, W, wingM);
+      if (L.float || L.hull) buildFloats(K, L, { trimB, trimA, trimW, A, wingZ, tip, topAt });
       if (high && !twin) for (const sd of [-1, 1]) rod(K, trimB, V3(sd * r * 0.72, -r * 0.42, wingZ), V3(sd * s * 0.58, L.wingY - 0.05, W.le(0.58) - W.c(0.58) * 0.35), 0.045, 0.4);
       const pe = tip(0.55); rod(K, A.chrome, V3(pe.p.x, pe.p.y - 0.12, pe.p.z - 0.2), V3(pe.p.x, pe.p.y - 0.12, pe.p.z + 0.32), 0.016);
       const le = tip(0.35); lens(K, A, le.p.x, le.p.y, le.p.z + 0.01, 0xfff6dc, 0.07);
@@ -5435,7 +5495,7 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
         K.add(new THREE.ConeGeometry(nr * 0.32, 0.9, 16), A.steel, nx, ny, zf - 3.55, -Math.PI / 2);
         K.add(foilGeo([{ p: V3(nx, ny + nr * 0.8, zf - 0.7), c: 2.3, t: 0.14, u: 0.5, cd: NZ, td: AX }, { p: V3(nx, wy - 0.02, zl + 0.15), c: 2.5, t: 0.14, u: 0.5, cd: NZ, td: AX }], 0, 1, 6), trimB);
       } else for (const sd of [-1, 1]) {
-        const nx = sd * span * 0.27, ny = L.wingY - 0.15, nz1 = wingZ + c * 0.35 + 1.5;
+        const nx = sd * span * (L.eng || 0.27), ny = L.wingY - 0.15, nz1 = wingZ + c * 0.35 + 1.5;
         const ns = smoothSec([[wingZ - c * 0.85, .1, .16, .22], [wingZ - c * .2, .4, .5, .1], [wingZ + c * .3, .5, .58, 0], [nz1 - .5, .47, .5, 0], [nz1, .36, .36, 0]], 3);
         K.add(loftGeo(ns, 22, 2.2), trimA, nx, ny, 0);
         mkProp(nx, ny, nz1, 1.35, 4, 0.33);
@@ -5455,9 +5515,10 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
       root.add(glowPts([bcn.concat(0xff2020), [0, secAt(sec, 0)[3] - secAt(sec, 0)[2] - 0.05, 0, 0xff2020]], 1.6, 'beacon'));
 
       // ── Train d'atterrissage (pivots animés pour la rentrée) : jambes, compas, fourches, trappes ou carénages
-      const mx = L.fan ? r * 1.65 : twin ? span * 0.27 : Math.max(1.3, r * 1.6);
-      const mainTop = L.fan ? L.wingY - 0.1 : twin ? L.wingY - 0.6 : (high ? -r * 0.6 : L.wingY - 0.1);
-      for (const [x, z, top, sd] of [[0, len * (twin ? 0.4 : 0.36), -r * 0.6, 0], [-mx, wingZ + 0.15, mainTop, -1], [mx, wingZ + 0.15, mainTop, 1]]) {
+      const mx = L.fan ? r * 1.65 : L.hull ? r * 1.32 : twin ? span * 0.27 : Math.max(1.3, r * 1.6);
+      const mainTop = L.fan ? L.wingY - 0.1 : L.hull ? -r * 0.25 : twin ? L.wingY - 0.6 : (high ? -r * 0.6 : L.wingY - 0.1);
+      for (const [x, z, top, sd] of L.float ? [[-FLOAT_X, len * 0.42, -0.85, 0], [FLOAT_X, len * 0.42, -0.85, 0], [-FLOAT_X, -len * 0.1, -0.85, 0], [FLOAT_X, -len * 0.1, -0.85, 0]]
+        : [[0, len * (twin ? 0.4 : 0.36), -r * 0.6, 0], [-mx, wingZ + 0.15, mainTop, -1], [mx, wingZ + 0.15, mainTop, 1]]) {
         const piv = new THREE.Group(); piv.position.set(x, top, z); piv.userData.part = 'gear'; root.add(piv);
         const GK = kit(); gearLeg(GK, A, top + 1.25, sd, !!ac.retract, trimB, ac.retract ? null : trimW); GK.build(piv);
       }
@@ -5475,14 +5536,14 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
     }
     // Modèles mis en cache par type (look) : chaque appel renvoie une copie qui partage géométries et matériaux
     const PLANE_TPL = new Map();
-    const PART_LIST = { prop: 'props', blades: 'blades', disc: 'discs', gear: 'gear', strobe: 'strobes', flame: 'flames', pylon: 'pylons', flap: 'flaps' };
+    const PART_LIST = { prop: 'props', blades: 'blades', disc: 'discs', gear: 'gear', strobe: 'strobes', flame: 'flames', pylon: 'pylons', flap: 'flaps', noz: 'noz', bay: 'bays' };
     const FLAP_MAX = 38 * DEG;                                   // braquage des volets pleins (visuel)
     function instancePlane(t) {
-      const g = t.clone(), P = { props: [], blades: [], discs: [], gear: [], ail: [], flaps: [], strobes: [], flames: [], pylons: [], rud2: null };
+      const g = t.clone(), P = { props: [], blades: [], discs: [], gear: [], ail: [], flaps: [], strobes: [], flames: [], pylons: [], noz: [], bays: [], rud2: null };
       g.traverse(o => {
         const p = o.userData.part; if (!p) return;
         if (p === 'ail') P.ail.push({ piv: o, side: o.userData.side });
-        else if (p === 'rud2' || p === 'elev' || p === 'rud' || p === 'beacon' || p === 'pilot') P[p] = o;
+        else if (p === 'rud2' || p === 'elev' || p === 'rud' || p === 'beacon' || p === 'pilot' || p === 'canopy' || p === 'canard' || p === 'abrk' || p === 'gat') P[p] = o;
         else if (PART_LIST[p]) P[PART_LIST[p]].push(o);
       });
       g.userData.parts = P; return g;
@@ -5711,8 +5772,8 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
         sp(this.wind.fl.frequency, 260 + v * 11);
         const rv = S.onGround ? Math.abs(S.roll) : 0;
         sp(this.roll.g.gain, alive ? clamp(rv / 45, 0, 1) * 0.42 * att : 0); sp(this.roll.fl.frequency, 110 + rv * 3.5);
-        sp(this.tyre.g.gain, alive ? clamp((rv - 3) / 55, 0, 1) * 0.06 * att : 0); sp(this.tyre.fl.frequency, 500 + rv * 9);
-        sp(this.squealG.gain, alive && S.braking && rv > 8 ? 0.012 * clamp(rv / 30, 0, 1) * att : 0, 0.05);
+        sp(this.tyre.g.gain, alive && !S.water ? clamp((rv - 3) / 55, 0, 1) * 0.06 * att : 0); sp(this.tyre.fl.frequency, 500 + rv * 9);
+        sp(this.squealG.gain, alive && S.braking && !S.water && rv > 8 ? 0.012 * clamp(rv / 30, 0, 1) * att : 0, 0.05);
         sp(this.buf.g.gain, alive && !S.onGround ? (S.stalled ? 0.5 : S.stallWarn ? 0.12 : 0) * att : 0, 0.15);
         // Train et volets : moteur électrique, claquement en fin de course
         const gm = Math.abs(S.gearTarget - S.gearPos) > 0.004, fm = Math.abs(S.flapTarget - S.flapPos) > 0.003;
@@ -5782,6 +5843,7 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
         this.burst({ buf: 'crackle', type: 'bandpass', f: 1800, q: 0.8, vol: 0.5, a: 0.3, d: 3, delay: delay + 0.2 });
       },
       scrape(level) { if (this.ctx && level > 0.05) this.burst({ buf: 'white', type: 'bandpass', f: 700 + Math.random() * 900, q: 2.5, vol: 0.12 * level, a: 0.01, d: 0.12 }); },
+      splash(k = 1) { this.burst({ buf: 'pink', type: 'lowpass', f: 2200, f2: 350, vol: 0.4 * k, a: 0.03, d: 1.1 }); this.burst({ buf: 'brown', f: 200, vol: 0.35 * k, d: 0.5 }); },
       boom() { this.crash(1, false); },
       // Radio : déclic d'émission, souffle, murmure (si la synthèse vocale est indisponible)
       squelch() { this.burst({ buf: 'white', type: 'bandpass', f: 2200, q: 1.2, vol: 0.16, a: 0.002, d: 0.07, out: this.bRadio }); },
@@ -5806,6 +5868,7 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
         airborne: false, flight: null, lastTouch: null, lastLat: 0, refueling: false, terrainWarn: false, gearWarn: false,
         gearPos: 1, gearTarget: 1, flapPos: 0, flapTarget: 0, reverse: false, wAir: 0, groundY: ap.y, cat: false, catHold: 0, trap: null
       });
+      S.water = false; S.mv = null; S.abrk = 0;
       S.ctl.p = S.ctl.r = S.ctl.y = 0; turbV = turbR = turbP = 0;
       S.vel.set(0, 0, 0); S.prevVel.set(0, 0, 0); S.va.set(0, 0, 0);
       S.stalled = S.stallWarn = false; S.vsEff = AC.stall;
@@ -5815,29 +5878,150 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
       windAt(0, simT, windNow); windPrev.copy(windNow);
       trail.length = 0; snapCamera = true;
     }
+    // ════════════════════════ Hydravions : hydrobase, tenue sur l'eau ════════════════════════
+    const HYDRO = { map: null, spots: new Map(), g: null, x: 0, z: 0, h: 0, y: 0, on: false };
+    // Plan d'eau dégagé le plus proche d'un aérodrome : 1 000 m d'eau droite, large de 90 m, montée à 4° libre au bout
+    function waterSpot(ap) {
+      if (HYDRO.map !== MAP.id) { HYDRO.map = MAP.id; HYDRO.spots.clear(); HYDRO.on = false; HYDRO.g = null; }
+      if (HYDRO.spots.has(ap.id)) return HYDRO.spots.get(ap.id);
+      const wet = (x, z) => { const q = surfaceAt(x, z); return q.water && (q.lake || terrainHeight(x, z) < SEA - 1.2); };
+      let best = null;
+      for (let R = 500; R < WORLD * 1.6 && !best; R += 220) for (let a = 0; a < 28 && !best; a++) {
+        const x = ap.x + Math.cos(a / 28 * 6.2832) * R, z = ap.z + Math.sin(a / 28 * 6.2832) * R;
+        if (Math.abs(x) > WORLD * 0.9 || Math.abs(z) > WORLD * 0.9 || !wet(x, z)) continue;
+        const y = surfaceAt(x, z).y;
+        for (let i = 0; i < 16 && !best; i++) {
+          const h = i / 16 * 6.2832, fx = Math.sin(h), fz = Math.cos(h); let ok = true;
+          for (let d = -60; d <= 1000 && ok; d += 40) for (const l of [-45, 0, 45]) if (!wet(x + fx * d + fz * l, z + fz * d - fx * l)) { ok = false; break; }
+          for (let d = 1050; d <= 4500 && ok; d += 100) if (groundAt(x + fx * d, z + fz * d) > y + (d - 700) * 0.07) ok = false;
+          if (ok && CARRIERS.some(c => Math.hypot(c.x - x, c.z - z) < 1500)) ok = false;
+          if (ok) best = { x, z, h, y };
+        }
+      }
+      HYDRO.spots.set(ap.id, best); return best;
+    }
+    // Balises du plan d'eau et ponton de ravitaillement
+    function buildHydro(w) {
+      if (HYDRO.on && HYDRO.x === w.x && HYDRO.z === w.z && HYDRO.g && HYDRO.g.parent === worldGroup) return;
+      if (HYDRO.g && HYDRO.g.parent) { HYDRO.g.parent.remove(HYDRO.g); HYDRO.g.traverse(o => o.geometry && o.geometry.dispose()); }
+      Object.assign(HYDRO, { x: w.x, z: w.z, h: w.h, y: w.y, on: true });
+      MAT.hydroRed = MAT.hydroRed || new THREE.MeshStandardMaterial({ color: 0xe8501e, roughness: 0.5 });
+      MAT.hydroWood = MAT.hydroWood || new THREE.MeshStandardMaterial({ color: 0x8a7458, roughness: 0.9 });
+      const g = HYDRO.g = new THREE.Group(), K = kit(); g.position.set(w.x, w.y, w.z); g.rotation.y = w.h;
+      for (let d = 40; d <= 960; d += 115) for (const l of [-34, 34]) { K.add(new THREE.SphereGeometry(0.9, 12, 8), MAT.hydroRed, l, 0.1, d); K.add(new THREE.ConeGeometry(0.45, 1.5, 10), MAT.hydroRed, l, 1.4, d); }
+      K.add(new THREE.BoxGeometry(5, 0.6, 26), MAT.hydroWood, 24, 0.25, -6);
+      for (const z of [-17, -6, 5]) for (const x of [21.8, 26.2]) K.add(new THREE.CylinderGeometry(0.18, 0.18, 3, 8), MAT.hydroWood, x, 0.6, z);
+      K.add(new THREE.BoxGeometry(1.2, 1.7, 0.9), MAT.hydroRed, 24.6, 1.4, -4);
+      K.build(g); worldGroup.add(g);
+    }
+    const nearHydro = () => HYDRO.on && HYDRO.map === MAP.id && Math.hypot(plane.position.x - HYDRO.x, plane.position.z - HYDRO.z) < 220;
+    // Départ libre : hydrobase pour un hydravion (réglage « Départ » de la fenêtre T), sinon bout de piste
+    function placeHome(id) {
+      placeAtAirport(id);
+      if (!AC.water || DB.settings.waterStart === false) return;
+      const w = waterSpot(apById(id) || AIRPORTS[0]);
+      if (!w) { toast('Pas de plan d\'eau assez long sur cette carte : départ sur piste', 'info'); return; }
+      buildHydro(w);
+      Object.assign(S, { water: true, heading: w.h, groundY: w.y, gearPos: 0, gearTarget: 0 });
+      plane.position.set(w.x, w.y + AC.water, w.z); plane.quaternion.setFromEuler(eul.set(0, w.h, 0)); snapCamera = true;
+    }
+    // Résistance de l'eau : bosse au déjaugeage (40 % de Vr) puis planage sur le redan
+    const planing = v => clamp((Math.abs(v) / AC.vr - 0.35) / 0.4, 0, 1);
+    function waterDrag(v) { const x = Math.abs(v) / (AC.vr * 0.4); return 3.1 * x * Math.exp(1 - x) + 0.9 * clamp(x / 2.5, 0, 1); }
+    const eulW = new THREE.Euler(0, 0, 0, 'YXZ');
+    const floatY = v => AC.water + 0.28 * planing(v);
+    // Assiette et houle à flot : cabré au passage de la bosse, puis à plat sur le redan
+    function floatPose() {
+      const x = Math.max(0, S.roll) / (AC.vr * 0.38), sea = 0.4 + clamp(WX.base / 12, 0, 1.4), calm = 1 - 0.6 * planing(S.roll);
+      const p = 0.012 + 0.1 * x * Math.exp(1 - x) + 0.05 * S.ctl.p * clamp(x, 0, 1) + 0.012 * sea * calm * Math.sin(simT * 1.15);
+      plane.quaternion.setFromEuler(eulW.set(-p, S.heading, 0.016 * sea * calm * Math.sin(simT * 0.83 + 1) + S.ctl.y * 0.05 * clamp(S.roll / 12, 0, 1)));
+      return floatY(S.roll) + 0.05 * sea * calm * Math.sin(simT * 1.4 + 2);
+    }
+
+    // ════════════════════════ Voltige : manœuvres automatiques ════════════════════════
+    // free = poussée vectorielle, l'attitude quitte le vent relatif (cobra, kulbit) ; sinon le manche est tiré à fond et l'aérodynamique fait le reste.
+    // Une action du pilote sur le manche (après l'avoir relâché) reprend la main.
+    const MANEUVERS = [
+      { id: 'cobra', k: '1', name: 'Cobra', tv: true, free: true, v0: 1.55, v1: 3.3, agl: 120, tip: 'Le nez passe la verticale, l\'avion freine sur place puis repique.' },
+      { id: 'kulbit', k: '2', name: 'Kulbit', tv: true, free: true, v0: 1.7, v1: 3.2, agl: 250, tip: 'Boucle serrée presque sur place.' },
+      { id: 'tonneau', k: '3', name: 'Tonneau', v0: 1.4, v1: 99, agl: 80, tip: 'Un tour complet en roulis.' },
+      { id: 'looping', k: '7', name: 'Looping', v0: 2.2, v1: 99, agl: 300, tip: 'Boucle complète, plein gaz.' },
+      { id: 'immelmann', k: '9', name: 'Immelmann', v0: 2.2, v1: 99, agl: 80, tip: 'Demi-boucle puis demi-tonneau : demi-tour en montant.' },
+    ];
+    const canStunt = a => a.roll >= 2.1;
+    const mvWhy = m => !canStunt(AC) ? 'avion non voltigeur' : m.tv && !AC.tv ? 'poussée vectorielle : Su-37 et MiG-35' : S.onGround || S.crashed ? 'en vol seulement'
+      : S.agl < m.agl ? `montez à ${m.agl} m` : S.speed < m.v0 * S.vsEff ? `accélérez à ${kmh(m.v0 * S.vsEff)} km/h` : S.speed > m.v1 * S.vsEff ? `ralentissez à ${kmh(m.v1 * S.vsEff)} km/h` : '';
+    function maneuver(id) {
+      const m = MANEUVERS.find(q => q.id === id); if (!m) return false;
+      if (S.mv) { S.mv = null; toast('Manœuvre interrompue', 'info'); return false; }
+      const why = mvWhy(m); if (why) { toast(`${m.name} : ${why}`, 'caution'); return false; }
+      S.mv = { m, free: !!m.free, t: 0, ph: 0, a: 0, armed: false, d: S.va.clone().normalize(), v0: S.speed, h0: S.alt };
+      Snd.beep(880, 0.08); toast(`${m.name} !`, 'ok'); return true;
+    }
+    function mvEnd(msg) { const q = S.mv; S.mv = null; if (msg) toast(msg, 'caution'); else toast(`${q.m.name} réussi · ${kmh(q.v0)} → ${kmh(S.speed)} km/h`, 'ok'); }
+    const MVC = { p: 0, r: 0, pull: false };
+    // Un pas de la manœuvre : vitesses de tangage et de roulis demandées (rad/s), ou « pull » = manche tiré à fond
+    function mvStep(dt, pitchIn, rollIn) {
+      const q = S.mv, o = MVC; o.p = o.r = 0; o.pull = false; q.t += dt;
+      const hand = Math.abs(pitchIn) > 0.35 || Math.abs(rollIn) > 0.35; if (!hand) q.armed = true;
+      if ((hand && q.armed) || S.gearPos > 0.5) { mvEnd('Manœuvre interrompue : à vous les commandes'); return null; }
+      const id = q.m.id, a = S.aoa * DEG;
+      if (id === 'cobra') {
+        if (!q.ph && (a > 108 * DEG || q.t > 1.9)) q.ph = 1;
+        if (q.ph === 1 && (q.a += dt) > 0.35) q.ph = 2;
+        o.p = clamp(((q.ph === 2 ? 9 : 114) * DEG - a) * 5, q.ph === 2 ? -2.1 : -1, 2.3);
+        if ((q.ph === 2 && a < 13 * DEG) || q.t > 5) { mvEnd(); return null; }
+      } else if (id === 'kulbit') {
+        o.p = 2.5 * clamp(q.t * 3, 0.2, 1) * clamp((6.45 - q.a) * 1.6, 0.25, 1); q.a += o.p * dt;
+        if (q.a >= 6.2 && Math.abs(a) < 20 * DEG || q.a > 6.9) { mvEnd(); return null; }
+      } else if (id === 'tonneau') {
+        o.r = Math.min(AC.roll * 0.8, 3.1) * clamp((6.45 - q.a) * 2, 0.3, 1); q.a += o.r * dt; o.p = 0.1 * Math.cos(q.a);
+        if (q.a >= 6.2) { mvEnd(); return null; }
+      } else {
+        const end = id === 'looping' ? 6.05 : 2.95;
+        if (!q.ph) {
+          S.throttle = 1; o.pull = true;
+          vTmpM.copy(S.va).normalize(); q.a += Math.acos(clamp(vTmpM.dot(q.d), -1, 1)); q.d.copy(vTmpM);
+          if (q.a >= end) { if (id === 'looping') { mvEnd(); return null; } q.ph = 1; q.a = 0; }
+          else if (S.speed < S.vsEff * 0.75 || q.t > 28) { mvEnd('Pas assez d\'énergie : manœuvre interrompue'); return null; }
+        } else { o.r = Math.min(AC.roll * 0.7, 2.4) * clamp((3.3 - q.a) * 2, 0.3, 1); q.a += o.r * dt; if (q.a >= 3.05) { mvEnd(); return null; } }
+      }
+      return o;
+    }
+    const vTmpM = new THREE.Vector3();
+    // Panneau « Voltige » (commande tactile) : une manœuvre impossible affiche la raison
+    function mvBox(on) {
+      const b = $('mvBox'), open = on == null ? !b.classList.contains('open') : on; b.classList.toggle('open', open && canStunt(AC));
+      if (!open) return;
+      $('mvX').onclick = () => mvBox(false);
+      $('mvBtns').innerHTML = MANEUVERS.filter(m => !m.tv || AC.tv).map(m => `<button data-mv="${m.id}" title="${m.tip}">${m.name}</button>`).join('');
+      $('mvBtns').onclick = e => { const q = e.target.closest('[data-mv]'); if (q) { maneuver(q.dataset.mv); mvBox(false); } };
+    }
+
     function resetFlight() {
       closeAllModals();
       if (mission.active) {
         Object.assign(mission, { idx: 0, started: false, elapsed: 0, dist: 0 });
         placeAtAirport(mission.from);
         toast(`Voyage ${mission.from} → ${mission.to} relancé`, 'info');
-      } else placeAtAirport(S.home);
+      } else placeHome(S.home);
     }
     function setAircraft(id) {
       if (id === AC.id) return;
       if (!S.onGround && !S.crashed) { toast("Changez d'avion une fois posé au sol", 'caution'); return; }
-      AC = AIRCRAFT[id]; DB.settings.ac = id; persist();
+      AC = AIRCRAFT[id]; DB.settings.ac = id; persist(); mvBox(false);
       crashClear();
       scene.remove(plane); plane = createPlane(AC); scene.add(plane); applyAircraftCamera();
       if (mission.active) Object.assign(mission, { idx: 0, started: false, elapsed: 0, dist: 0 });
       const at = mission.active ? mission.from : S.home;
-      placeAtAirport(at);
+      if (mission.active) placeAtAirport(at); else placeHome(at);
       renderAircraft(); renderWeather();
-      toast(`${AC.name} prêt en bout de piste à ${at}`, 'ok');
+      toast(S.water ? `${AC.name} à flot près de ${at}` : `${AC.name} prêt en bout de piste à ${at}`, 'ok');
+      if (canStunt(AC)) toast(`Voltige : ${MANEUVERS.filter(m => !m.tv || AC.tv).map(m => `${m.k} ${m.name}`).join(' · ')}`, 'info');
     }
     function toggleGear() {
       if (!AC.retract) { toast(`${AC.name} : train fixe`, 'info'); return; }
-      if (S.onGround) { toast('Impossible de rentrer le train au sol', 'caution'); return; }
+      if (S.onGround && !S.water) { toast('Impossible de rentrer le train au sol', 'caution'); return; }
       S.gearTarget = S.gearTarget ? 0 : 1;
       Snd.beep(S.gearTarget ? 520 : 400, 0.08);
       toast(S.gearTarget ? 'Train : sortie' : 'Train : rentrée', 'info');
@@ -5861,16 +6045,16 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
       S.cat = false; S.trap = null;
       if (!S.flight) {
         const ap = ap0 || airportAt(plane.position.x, plane.position.z);
-        S.flight = { from: ap ? ap.id : 'HORS', time: 0, dist: 0, maxAlt: 0, maxSpeed: 0, fuelUsed: 0 };
+        S.flight = { from: ap ? ap.id : S.water ? 'EAU' : 'HORS', time: 0, dist: 0, maxAlt: 0, maxSpeed: 0, fuelUsed: 0 };
       }
       S.airborne = true;
       if (mission.active && !mission.started) { mission.started = true; toast('Décollage · chrono lancé', 'ok'); }
       else toast('Décollage', 'ok');
     }
     function onTouchdown(vs, lat) {
-      S.lastTouch = vs; S.lastLat = lat; Snd.touchdown(vs);
+      S.lastTouch = vs; S.lastLat = lat; if (S.water) Snd.splash(clamp(Math.abs(vs) / 3, 0.3, 1)); else Snd.touchdown(vs);
       const gr = gradeLanding(vs, lat);
-      toast(`Toucher · ${vs.toFixed(1)} m/s · dérive ${Math.abs(lat).toFixed(1)} m/s · ${gr.label}`, gr.stars >= 2 ? 'ok' : 'caution');
+      toast(`${S.water ? 'Amerrissage' : 'Toucher'} · ${vs.toFixed(1)} m/s · dérive ${Math.abs(lat).toFixed(1)} m/s · ${gr.label}`, gr.stars >= 2 ? 'ok' : 'caution');
     }
 
     // ════════════════════════ Porte-avions : catapulte, brins d'arrêt ════════════════════════
@@ -5927,6 +6111,9 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
       if (TILT.on) { if (!pitchIn) pitchIn = TILT.p; if (!rollIn) rollIn = TILT.r; }   // inclinaison de l'appareil (analogique)
       if (PAD.on) { if (!pitchIn) pitchIn = S.invert ? -PAD.p : PAD.p; if (!rollIn) rollIn = PAD.r; }   // manette (analogique)
       const yawIn = ((dn('a', 'q') ? 1 : 0) - (dn('d', 'e') ? 1 : 0)) || (PAD.on ? PAD.y : 0);
+      const mv = S.mv && !S.onGround ? mvStep(dt, pitchIn, rollIn) : (S.mv = null);
+      if (mv) { pitchIn = mv.pull ? 1 : clamp(mv.p / AC.pitch, -1, 1); rollIn = clamp(mv.r / AC.roll, -1, 1); }
+      const loose = !!(mv && S.mv && S.mv.free);           // attitude pilotée par la poussée vectorielle
       S.ctl.p = ctlStep(S.ctl.p, pitchIn, dt);
       S.ctl.r = ctlStep(S.ctl.r, rollIn, dt);
       S.ctl.y = ctlStep(S.ctl.y, yawIn, dt);
@@ -5935,6 +6122,10 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
       if (PAD.on) S.throttle += PAD.thr * 0.6 * dt;
       S.throttle = clamp(S.throttle, 0, 1);
       S.braking = S.onGround && !!keys[' '];
+      // Aérofrein (AC.abrk) : au roulement après l'atterrissage, ou gaz coupés à grande vitesse
+      S.abrk += clamp((AC.abrk && !S.mv && (S.onGround ? S.roll > 12 && S.throttle < 0.3 && (S.braking || S.airborne) : S.throttle < 0.02 && S.speed > AC.stall * 1.9) ? 1 : 0) - S.abrk, -dt * 1.6, dt * 1.6);
+      S.idleT = S.onGround && !S.water && S.roll === 0 && S.throttle < 0.02 ? (S.idleT || 0) + dt : 0;
+      S.canopy += clamp((S.idleT > 1.5 ? 1 : 0) - S.canopy, -dt / 1.2, dt / 2.5);   // verrière : ouverte à l'arrêt moteur au ralenti
       S.gearPos += clamp(S.gearTarget - S.gearPos, -dt / 3, dt / 3);
       S.flapPos += clamp(S.flapTarget - S.flapPos, -dt / 4, dt / 4);   // 4 s de course complète
 
@@ -5950,7 +6141,7 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
       updateAirMass(dt, plane.position.x, plane.position.y, plane.position.z, agl0);
 
       const fl = S.flapPos;                                    // volets : +3° d'incidence, CL max × 1,25, traînée
-      const dragK = AC.drag * (1 + AC.gearDrag * S.gearPos + FLAP_DRAG * fl);
+      const dragK = AC.drag * (1 + AC.gearDrag * S.gearPos + FLAP_DRAG * fl + 1.1 * S.abrk);
       const thrust = S.fuel > 0 ? S.throttle * AC.thrust * (S.reverse ? -AC.reverse : 1) : 0;
       const prevSpeed = S.onGround ? S.roll : S.speed;
 
@@ -5962,21 +6153,23 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
         let a = thrust - dragK * air * Math.abs(air);
         const dk0 = deckAt(plane.position.x, plane.position.z), lz0 = dk0 ? dk0.lz : 0, ship = dk0 ? dk0.ap : null;
         if (dk0) a = carrierGround(dk0, a, dt); else { S.cat = false; S.trap = null; S.catHold = 0; }
-        if (S.roll === 0 && Math.abs(a) < 1.2) a = 0;           // frottement statique
+        if (S.water) a -= Math.sign(S.roll) * waterDrag(S.roll) + S.roll * (S.braking ? 0.35 : 0.03);
+        if (S.roll === 0 && Math.abs(a) < (S.water ? 0.25 : 1.2)) a = 0;           // frottement statique
         if (S.roll !== 0 || a !== 0) {
           S.roll += a * dt;
-          const fr = (1.2 + (S.braking ? 14 : 0)) * dt;
+          const fr = (S.water ? 0.12 : 1.2 + (S.braking ? 14 : 0)) * dt;
           S.roll = Math.abs(S.roll) <= fr ? 0 : S.roll - Math.sign(S.roll) * fr;
         }
         S.roll = clamp(S.roll, -6, 200);
         // Direction au sol + effet girouette du vent de travers (bloquée pendant la catapulte et l'appontage)
-        const sf = clamp(S.roll / 8, -1, 1);
+        const sf = S.water ? Math.max(0.35, clamp(S.roll / 8, -1, 1)) * (1 - 0.6 * planing(S.roll)) : clamp(S.roll / 8, -1, 1);   // à flot : gouvernails de flotteurs, même à l'arrêt
         if (!S.cat && !S.trap) {
           S.heading += (S.ctl.y - S.ctl.r) * 0.6 * dt * sf;
           const crossR = -(windNow.x * (-fz) + windNow.z * fx);
           S.heading -= crossR * 0.012 * dt * clamp(Math.abs(S.roll) / 6, 0, 1);
         }
         plane.quaternion.setFromEuler(eul.set(0, S.heading, 0));
+        const gx0 = plane.position.x, gz0 = plane.position.z;
         plane.position.x += Math.sin(S.heading) * S.roll * dt;
         plane.position.z += Math.cos(S.heading) * S.roll * dt;
         S.vsEff = AC.stall; S.qr = 0; S.stalled = S.stallWarn = false;
@@ -5993,13 +6186,24 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
           if (S.roll > AC.stall) plane.rotateX(-0.1);           // rotation en bout de catapulte
           onTakeoff(ship);
         } else {
-          if (sfc.water) return crash(sfc.lake ? "L'avion a roulé dans le lac" : "L'avion est tombé à l'eau");
-          if (!sfc.deck && sfc.slope > 0.35) return crash('Sortie de piste dans le relief');
-          plane.position.y = sfc.y + GEAR; S.groundY = sfc.y;
+          let deckY = sfc.y;
+          if (S.water) {
+            if (sfc.deck) return crash('Collision avec la coque du porte-avions');
+            if (!sfc.water) {                                     // rive : on sort de l'eau sur ses roues, sinon échouage
+              if (S.gearPos > 0.98 && sfc.slope < 0.35) { S.water = false; toast('Sortie de l\'eau sur le train', 'info'); }
+              else if (S.roll > 9) return crash('Échouage à grande vitesse');
+              else { plane.position.x = gx0; plane.position.z = gz0; deckY = S.groundY; if (S.roll > 0.5) toast(S.gearPos > 0.98 ? 'Rive trop raide : virez au palonnier' : 'Rive : sortez le train (G) pour monter à terre, ou virez au palonnier', 'caution'); S.roll = 0; }
+            }
+          } else if (sfc.water) {
+            if (!AC.water || S.roll > 14) return crash(sfc.lake ? "L'avion a roulé dans le lac" : "L'avion est tombé à l'eau");
+            S.water = true; Snd.splash(0.5); toast('À flot : rentrez le train (G) avant de décoller', 'info');
+          }
+          if (!S.water && !sfc.deck && sfc.slope > 0.35) return crash('Sortie de piste dans le relief');
+          plane.position.y = deckY + (S.water ? floatPose() : GEAR); S.groundY = deckY;
           if (pitchIn > 0 && S.speed >= AC.vr * (1 - 0.08 * fl) && !S.reverse) {
             S.onGround = false; S.vy = 1.5; plane.rotateX(-0.08);
             S.va.set(fx * S.roll - windNow.x, S.vy, fz * S.roll - windNow.z);   // vitesse air = vitesse sol − vent
-            onTakeoff(ship);
+            onTakeoff(ship); S.water = false;
           }
         }
       } else {
@@ -6008,16 +6212,16 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
         // Limiteur d'incidence : avec de l'énergie (q > q décrochage), tirer à fond ne décroche pas ; à basse vitesse, si
         const aLim = clamp((Math.abs(S.aoa) * DEG - (ALPHA_STALL - 3 * DEG)) / (3 * DEG), 0, 1) * clamp(S.qr - 1, 0, 1);
         const pCmd = S.ctl.p * (Math.sign(S.ctl.p) === Math.sign(S.aoa) ? 1 - aLim : 1);
-        plane.rotateX(-pCmd * AC.pitch * auth * dt);
-        plane.rotateZ(S.ctl.r * AC.roll * auth * dt);
+        if (mv && !mv.pull) { plane.rotateX(-mv.p * dt); plane.rotateZ(mv.r * dt); }
+        else { plane.rotateX(-pCmd * AC.pitch * auth * dt); plane.rotateZ(S.ctl.r * AC.roll * auth * dt); }
         plane.rotateY(S.ctl.y * AC.yaw * auth * dt);
         // Stabilité : retour aux ailes à plat et à une trajectoire horizontale quand les commandes sont relâchées
         vR.set(-1, 0, 0).applyQuaternion(plane.quaternion);
         vU.set(0, 1, 0).applyQuaternion(plane.quaternion);
         const bankRad = Math.atan2(-vR.y, vU.y), V0 = S.va.length();
         const gamma = V0 > 1 ? Math.asin(clamp(S.va.y / V0, -1, 1)) : 0;   // pente de la trajectoire
-        plane.rotateZ(-bankRad * AC.stab * (1 - Math.min(1, Math.abs(S.ctl.r))) * auth * dt);
-        if (!S.stalled && Math.abs(bankRad) < Math.PI / 2)
+        if (!mv) plane.rotateZ(-bankRad * AC.stab * (1 - Math.min(1, Math.abs(S.ctl.r))) * auth * dt);
+        if (!mv && !S.stalled && Math.abs(bankRad) < Math.PI / 2)
           plane.rotateX(gamma * AC.stab * 0.8 * (1 - Math.min(1, Math.abs(S.ctl.p))) * auth * dt);
         // Turbulence
         plane.rotateZ(turbR * dt); plane.rotateX(turbP * dt);
@@ -6039,7 +6243,7 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
         const nl = vLift.length();
         if (nl > 1e-4) vLift.divideScalar(nl); else vLift.set(0, 0, 0);
         const sinOff2 = Math.max(0, 1 - (uF / V) ** 2);    // sin² de l'angle nez / vent relatif
-        const drag = dragK * sigma * V * V + Math.abs(lift * cl) * K_IND + 9.8 * qr * CD_PLATE * sinOff2;
+        const drag = dragK * sigma * V * V + Math.abs(lift * cl) * K_IND + 9.8 * qr * CD_PLATE * (loose ? 0.5 : 1) * sinOff2;
         vAcc.copy(vF).multiplyScalar(thrust * sigma)
           .addScaledVector(vLift, lift)
           .addScaledVector(vDir, -drag)
@@ -6058,8 +6262,9 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
         }
         // Stabilité de girouette : le nez s'aligne sur le vent relatif (dérapage, décrochage)
         const wc = 1.2 * clamp(qr, 0.3, 3);
-        plane.rotateY(-beta * wc * dt);
+        if (!loose) plane.rotateY(-beta * wc * dt);
         S.stalled = Math.abs(alpha) > (S.stalled ? ALPHA_STALL - 4 * DEG : ALPHA_STALL);   // hystérésis
+        if (loose) S.stalled = false;
         if (S.stalled) plane.rotateX(clamp((alpha - Math.sign(alpha) * (ALPHA_STALL - 6 * DEG)) * wc, -3, 3) * dt);
         // Rafales : l'inertie conserve la vitesse sol, la vitesse air encaisse la variation du vent
         S.va.x -= windNow.x - windPrev.x; S.va.z -= windNow.z - windPrev.z;
@@ -6068,7 +6273,7 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
         S.vy = S.va.y - vF.y * S.speed;                      // composante verticale hors axe du nez
         S.aoa = alpha / DEG; S.qr = qr;
         S.vsEff = AC.stall / Math.sqrt(sigma * (1 + FLAP_CL * fl));
-        S.stallWarn = alpha > ALPHA_STALL - 3 * DEG || qr < 1.05;
+        S.stallWarn = !mv && (alpha > ALPHA_STALL - 3 * DEG || qr < 1.05);
         // Déplacement = vitesse air + vent + mouvement vertical de la masse d'air
         plane.position.x += (S.va.x + windNow.x) * dt;
         plane.position.y += (S.va.y + S.wAir) * dt;
@@ -6076,8 +6281,9 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
         if (S.speed > AC.vne + 18) return crash('Rupture structurelle : vitesse maximale dépassée');
         if (BLD.n && buildingAt(plane.position.x, plane.position.y - 1, plane.position.z, Math.min(5, AC.look.span * 0.25))) return crash('Collision avec un bâtiment');
         const sfc = surfaceAt(plane.position.x, plane.position.z);
-        if (plane.position.y <= sfc.y + GEAR) {
-          if (sfc.water) return crash(sfc.lake ? 'Amerrissage dans le lac : avion perdu' : "Amerrissage : l'avion a coulé");
+        const wet = sfc.water && !!AC.water;                   // amerrissage : la coque ou les flotteurs touchent, train rentré
+        if (plane.position.y <= sfc.y + (wet ? floatY(S.speed) : GEAR)) {
+          if (sfc.water && !wet) return crash(sfc.lake ? 'Amerrissage dans le lac : avion perdu' : "Amerrissage : l'avion a coulé");
           if (plane.position.y < sfc.y + GEAR - 2.5) return crash(sfc.deck ? 'Collision avec la coque du porte-avions' : 'Collision avec le relief');
           if (!sfc.deck && sfc.slope > 0.2) return crash('Collision avec le relief');
           const deckLz = sfc.deck ? sfc.deck.lz : null;
@@ -6087,12 +6293,14 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
           const along = gx * fx + gz * fz, lateral = gx * (-fz) + gz * fx;
           vR.set(-1, 0, 0).applyQuaternion(plane.quaternion);
           vU.set(0, 1, 0).applyQuaternion(plane.quaternion);
-          if (S.gearPos < 0.98) return crash('Atterrissage train rentré');
+          if (wet && S.gearPos > 0.02) return crash("Capotage : train sorti à l'amerrissage");
+          if (wet && descent < -5.5) return crash(`Amerrissage trop brutal (${descent.toFixed(1)} m/s)`);
+          if (!wet && S.gearPos < 0.98) return crash('Atterrissage train rentré');
           if (descent < -7) return crash(`Atterrissage trop brutal (${descent.toFixed(1)} m/s)`);
           if (Math.abs(lateral) > 6) return crash(`Train arraché : dérive latérale de ${Math.abs(lateral).toFixed(1)} m/s`);
           if (Math.abs(vR.y) > 0.3 || vU.y < 0.85 || vF.y < -0.2) return crash("Mauvaise assiette à l'atterrissage");
-          S.onGround = true; S.vy = 0; S.heading = Math.atan2(fx, fz); S.roll = along;
-          S.groundY = sfc.y; plane.position.y = sfc.y + GEAR;
+          S.onGround = true; S.water = wet; S.mv = null; S.vy = 0; S.heading = Math.atan2(fx, fz); S.roll = along;
+          S.groundY = sfc.y; plane.position.y = sfc.y + (wet ? floatY(along) : GEAR);
           onTouchdown(descent, lateral);
           if (deckLz != null && hookDown() && deckLz > CV.WIRES[CV.WIRES.length - 1] + 4) toast('Bolter ! Brins manqués : plein gaz et remontez', 'caution');
         }
@@ -6133,15 +6341,16 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
       }
 
       const na = nearestAirport(px, pz), agl = plane.position.y - GEAR - ground;
-      S.terrainWarn = !S.onGround && agl < 90 && S.vs < -3 && Math.hypot(na.x - px, na.z - pz) > 1100;
-      S.gearWarn = !S.onGround && AC.retract && S.gearPos < 0.98 && agl < 120 && S.vs < -1 && S.speed < AC.vr * 1.5;
+      const seaBelow = !!AC.water && surfaceAt(px, pz).water;   // au-dessus de l'eau, un hydravion garde son train rentré
+      S.terrainWarn = !S.onGround && !seaBelow && agl < 90 && S.vs < -3 && Math.hypot(na.x - px, na.z - pz) > 1100;
+      S.gearWarn = !S.onGround && AC.retract && (seaBelow ? S.gearPos > 0.02 : S.gearPos < 0.98) && agl < 120 && S.vs < -1 && S.speed < AC.vr * 1.5;
       S.obstWarn = false;                                                // bâtiment sur la trajectoire dans les 5 s
       if (BLD.n && !S.onGround) for (let t = 1; t <= 5 && !S.obstWarn; t++) S.obstWarn = !!buildingAt(px + S.vel.x * t, plane.position.y + S.vel.y * t, pz + S.vel.z * t, 12);
 
       if (S.onGround && Math.abs(S.roll) < 2) {
         const ap = airportAt(px, pz);
         if (S.airborne) finishLanding(ap);
-        S.refueling = !!(ap && S.roll === 0 && S.fuel < 100);
+        S.refueling = !!((ap || (S.water && nearHydro())) && Math.abs(S.roll) < 0.5 && S.fuel < 100);
         if (S.refueling) S.fuel = Math.min(100, S.fuel + 10 * dt);
       } else S.refueling = false;
 
@@ -6179,8 +6388,8 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
       const vs = S.lastTouch ?? 0, lat = S.lastLat || 0, gr = gradeLanding(vs, lat);
       if (!ap) {
         updateBests(f, vs);
-        logFlight({ type: 'Libre', route: `${f.from} → hors piste`, wps: 0, time: f.time, dist: f.dist, maxAlt: f.maxAlt, maxSpeed: f.maxSpeed, landing: vs, grade: gr.label, status: 'Réussi' });
-        S.flight = null; toast('Atterrissage hors piste · vol enregistré', 'caution'); return;
+        logFlight({ type: 'Libre', route: `${f.from} → ${S.water ? 'plan d\'eau' : 'hors piste'}`, wps: 0, time: f.time, dist: f.dist, maxAlt: f.maxAlt, maxSpeed: f.maxSpeed, landing: vs, grade: gr.label, status: 'Réussi' });
+        S.flight = null; toast(S.water ? 'Amerrissage · vol enregistré' : 'Atterrissage hors piste · vol enregistré', S.water ? 'ok' : 'caution'); return;
       }
       if (mission.active && mission.started) {
         if (ap.id === mission.to && mission.idx >= mission.wps.length) {
@@ -7066,11 +7275,12 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
           if (S.stallWarn) A.push(['DÉCROCHAGE', 'warn']);
           if (S.terrainWarn) A.push(['TERRAIN · REMONTEZ', 'warn']);
           if (S.obstWarn) A.push(['OBSTACLE · REMONTEZ', 'warn']);
-          if (S.gearWarn) A.push(['TRAIN NON SORTI', 'warn']);
+          if (S.gearWarn) A.push([S.gearPos > 0.02 && AC.water ? 'EAU · RENTREZ LE TRAIN (G)' : 'TRAIN NON SORTI', 'warn']);
+          if (S.mv) A.push([S.mv.m.name.toUpperCase(), 'info']);
           if (S.speed > AC.vne) A.push(['SURVITESSE', 'warn']);
           if (AC.retract && S.gearPos > 0.02 && S.speed > AC.vle) A.push(['VITESSE TRAIN', 'caution']);
           if (S.flapPos > 0.02 && S.speed > vfeOf(AC)) A.push(['VITESSE VOLETS', 'caution']);
-          if (Math.abs(S.bank) > 60) A.push(['INCLINAISON', 'caution']);
+          if (Math.abs(S.bank) > 60 && !S.mv) A.push(['INCLINAISON', 'caution']);
           if (S.turbLevel > 0.8) A.push(['TURBULENCES', 'caution']);
           if (Math.abs(plane.position.x) > WORLD || Math.abs(plane.position.z) > WORLD) A.push(['HORS ZONE · DEMI-TOUR', 'caution']);
           const cv = CARRIERS.find(c => Math.hypot(c.x - plane.position.x, c.z - plane.position.z) < 3000);
@@ -7080,6 +7290,7 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
         else if (S.trap) A.push([`BRIN N° ${S.trap.wire} ACCROCHÉ`, 'ok']);
         else if ((() => { const dk = deckAt(plane.position.x, plane.position.z); return dk && onCatMark(dk); })())
           A.push([S.catHold > 0 ? `CATAPULTE ARMÉE ${Math.round(S.catHold / 1.5 * 100)} %` : 'CATAPULTE · PLEIN GAZ (Z) MAINTENU', 'info']);
+        else if (S.water && S.gearPos > 0.02 && S.speed > 4) A.push(['EAU · RENTREZ LE TRAIN (G)', 'caution']);
         else if (S.speed >= AC.vr && !S.reverse) A.push([`VR · CABREZ (${S.invert ? '8 / ↑' : '5 / ↓'})`, 'ok']);
         else if (S.refueling) A.push(['RAVITAILLEMENT', 'info']);
         else if (S.roll === 0 && S.throttle === 0) A.push(['AU SOL · GAZ (Z)', 'info']);
@@ -7138,6 +7349,8 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
       <div class="srow"><span>Autonomie (75 %)</span><b class="val">${fmtTime(endu)}</b></div>
       <div class="srow"><span>Train · reverse</span><b class="val">${a.retract ? 'Rentrant' : 'Fixe'} · ${a.reverse ? 'Oui' : 'Non'}</b></div>
       <div class="srow"><span>Vent travers max</span><b class="val">${kmh(a.xwind)} km/h</b></div>
+      ${canStunt(a) ? `<div class="srow"><span>Voltige</span><b class="val">${MANEUVERS.filter(m => !m.tv || a.tv).map(m => m.name).join(' · ')}</b></div>` : ''}
+      ${a.water ? `<div class="seg" title="Lieu de départ en vol libre">${[['1', 'Départ sur l\'eau'], ['', 'Sur piste']].map(([v, l]) => `<button data-wstart="${v}" class="${(DB.settings.waterStart !== false) === !!v ? 'on' : ''}">${l}</button>`).join('')}</div>` : ''}
       <button class="btn ${sel ? '' : 'primary'}" data-ac="${a.id}" ${sel ? 'disabled' : ''}>${sel ? 'Sélectionné' : 'Choisir'}</button>
     </div>`;
       }).join('');
@@ -7302,7 +7515,11 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
       $('rngPlus').onclick = () => { radarRange = Math.min(RADAR_RANGES.length - 1, radarRange + 1); setText('rngVal', fmtDist(RADAR_RANGES[radarRange])); };
 
       // Avion & météo
-      $('acGrid').onclick = e => { const id = e.target.dataset.ac; if (id) setAircraft(id); };
+      $('acGrid').onclick = e => {
+        const id = e.target.dataset.ac, ws = e.target.dataset.wstart;
+        if (ws != null) { DB.settings.waterStart = !!ws; persist(); if (AC.water && S.onGround && !mission.active) placeHome(S.home); renderAircraft(); return; }
+        if (id) setAircraft(id);
+      };
       $('wxPresets').onclick = e => { const k = e.target.dataset.wx; if (k) { const p = WIND_PRESETS[k]; setWx({ base: p.base, gust: p.gust, turb: p.turb }, k); } };
       $('envTime').onclick = e => { const k = e.target.dataset.time; if (k) setEnv({ time: k }); };
       $('envSky').onclick = e => { const k = e.target.dataset.sky; if (k) setEnv({ sky: k }); };
@@ -7460,6 +7677,7 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
         if (!anyModal() && !S.crashed) {
           if (k === 'g') { toggleGear(); return; }
           if (k === 'x') { toggleReverse(); return; }
+          { const m = MANEUVERS.find(q => q.k === k); if (m) { maneuver(m.id); return; } }
           if (k === 'y') { setFlaps((Math.round(S.flapTarget * 2) + 1) % 3); return; }
           if (k === 'pagedown' || k === 'pageup') { e.preventDefault(); setFlaps(S.flapTarget * 2 + (k === 'pagedown' ? 1 : -1)); return; }
         }
@@ -7557,11 +7775,11 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
         cTmp.set(cTmp.x / hl * Math.cos(el) * r, Math.sin(el) * r, cTmp.z / hl * Math.cos(el) * r);
       }
       camFloor(camera.position.copy(plane.position).add(cTmp));
-      vF.set(0, 0, 1).applyQuaternion(plane.quaternion);
+      if (S.mv && S.mv.free) vF.copy(cDir); else vF.set(0, 0, 1).applyQuaternion(plane.quaternion);
       cLook.copy(plane.position).addScaledVector(vF, (4 + v * 0.1) * (1 - lk.free)); cLook.y += 1;
       camera.up.set(0, 1, 0); camera.lookAt(cLook);
       // roulis partiel (la caméra accompagne l'inclinaison) + vibrations à haute vitesse / fort facteur de charge
-      CINE.roll += (-S.bank * DEG * 0.28 * (1 - lk.free) - CINE.roll) * (snap ? 1 : 1 - Math.exp(-dt * 3));
+      CINE.roll += ((S.mv && S.mv.free ? 0 : -S.bank * DEG * 0.28 * (1 - lk.free)) - CINE.roll) * (snap ? 1 : 1 - Math.exp(-dt * 3));
       camera.rotateZ(CINE.roll);
       const shake = Math.max(0, v / AC.vne - 0.55) * 0.012 + Math.min(0.006, Math.abs(S.g - 1) * 0.0015) + S.turbLevel * 0.002;
       if (shake > 0 && !S.onGround) { camera.rotateX(Math.sin(simT * 37) * shake); camera.rotateY(Math.sin(simT * 29 + 1.3) * shake); }
@@ -7836,7 +8054,7 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
     // Unité de taille tu = 12 % du petit côté de l'écran (30–66 px) × taille générale réglable : les commandes
     // restent proportionnelles du petit téléphone à la tablette. Positions par défaut en tu depuis un coin bas
     // (c: 'l' / 'r', x / y = centre), positions personnalisées en fractions de l'écran (DB.settings.touch.pos).
-    const cbOn = () => !!(window.SKYWAY_COMBAT && SKYWAY_COMBAT.state.active);
+    const cbOn = () => !!(window.SKYWAY_COMBAT && SKYWAY_COMBAT.armed());   // mission ou vol libre en avion militaire
     const TC_DEF = [
       { id: 'thr', type: 'thr', name: 'Gaz', c: 'l', x: 0.85, y: 2.25, w: 1.1, h: 3.5 },
       { id: 'yawL', type: 'hold', key: 'a', i: '◀', t: 'Pal.', name: 'Palonnier gauche', c: 'l', x: 2.2, y: 0.75 },
@@ -7851,6 +8069,7 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
       { id: 'cam', type: 'tap', key: 'c', t: 'Caméra', c: 'r', x: 4.1, y: 0.75 },
       { id: 'talk', type: 'hold', key: 'ptt', i: '◉', t: 'Parler', name: 'Parler (vol en ligne)', c: 'r', x: 5.3, y: 4.2, show: () => !!(window.SKYWAY_ONLINE && SKYWAY_ONLINE.ptt()) },
       { id: 'radio', type: 'tap', fn: () => window.SKYWAY_RADIO && SKYWAY_RADIO.toggle(), i: '⌁', t: 'Radio', name: 'Radio · tour', c: 'r', x: 6.45, y: 0.75 },
+      { id: 'stunt', type: 'tap', fn: () => mvBox(), i: '∞', t: 'Voltige', name: 'Voltige (manœuvres)', c: 'r', x: 6.45, y: 4.2, show: () => canStunt(AC) },
       { id: 'rear', type: 'hold', key: 'o', t: 'Vue arr.', c: 'r', x: 4.1, y: 1.9 },
       { id: 'rec', type: 'tap', fn: toggleRec, i: '●', t: 'REC', c: 'r', x: 4.1, y: 3.05, cls: 'red' },
       { id: 'fire', type: 'hold', key: 'f', i: '✸', t: 'Canon', c: 'r', x: 5.3, y: 0.75, cls: 'fire', show: cbOn },
@@ -8139,6 +8358,16 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
       display: none
     }
 
+    #cbPanel.free .cbs,
+    #cbPanel.free #cbObj {
+      display: none
+    }
+
+    #cbPanel.free .cbw {
+      grid-template-columns: repeat(4, 1fr);
+      margin-bottom: 0
+    }
+
     #cbObj {
       list-style: none;
       margin: 0 0 6px;
@@ -8286,10 +8515,10 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
       <div><span class="lbl">Missiles</span><b id="cbMsl">0</b></div>
       <div><span class="lbl">Leurres</span><b id="cbFlr">0</b></div>
       <div><span class="lbl">Bombes</span><b id="cbBmb">0</b></div>
-      <div><span class="lbl">Score</span><b id="cbScore">0</b></div>
+      <div class="cbs"><span class="lbl">Score</span><b id="cbScore">0</b></div>
     </div>
-    <div class="srow"><span>Cible</span><b class="val" id="cbTgt">—</b></div>
-    <div class="srow"><span>Verrouillage</span><b class="val" id="cbLock">—</b></div>
+    <div class="srow cbs"><span>Cible</span><b class="val" id="cbTgt">—</b></div>
+    <div class="srow cbs"><span>Verrouillage</span><b class="val" id="cbLock">—</b></div>
   </div>
   <div id="cbBanner"></div>
 
@@ -8317,7 +8546,7 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
             <div class="srow"><span><kbd>J</kbd></span><b>Campagne</b></div>
           </div>
           <div id="cbAbortBox"></div>
-          <span class="hint">Arrêtez-vous sur un aérodrome ami pour réparer et réarmer. Le verrouillage demande la cible
+          <span class="hint">Arrêtez-vous sur un aérodrome ami pour réparer et réarmer. Les armes marchent aussi en vol libre avec un avion militaire. Le verrouillage demande la cible
             dans un cône de ±19° à moins de 3,2 km.</span>
         </aside>
       </div>
@@ -8359,6 +8588,67 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
           mil: { guns: 600, missiles: 0, flares: 24, armor: 1.6, gunDmg: 7, bombs: 16 },
           look: { span: 22, chord: 3.0, wingY: 1.0, len: 15, r: 1.2, body: '#4b5545', stripe: '#2f3a2c', pin: '#d0a24a', wing: 0x4b5545, twin: true, mil: true }
         },
+        // Hydravion de patrouille : coque, aile parasol, bombes
+        alcyon: {
+          id: 'alcyon', name: 'Alcyon', role: 'Hydravion de patrouille · amphibie · 8 bombes', water: 0.92,
+          stall: 31, vr: 37, thrust: 7.6, drag: 0.0008, gearDrag: 0.25, vne: 110, vle: 72, pitch: 0.75, roll: 0.95, yaw: 0.35, gMax: 3.6, stab: 1.8, ctlRate: 2.8,
+          fuelBase: 0.012, fuelThr: 0.13, retract: true, reverse: 0.3, xwind: 11, rpmMax: 2500, snd: 0.8, ab: 1, baseThrust: 7.6, baseFuelThr: 0.13,
+          mil: { guns: 500, missiles: 0, flares: 18, armor: 1.4, gunDmg: 7, bombs: 8 },
+          look: { span: 25, chord: 3.1, wingY: 2.25, len: 14.5, r: 1.12, body: '#5c7286', stripe: '#2c3e50', pin: '#e0c060', wing: 0x5c7286, twin: true, mil: true, hull: true, parasol: true, eng: 0.115 }
+        },
+        // Chasseurs réels : formes en plan et volumes approchés à partir des silhouettes connues (fractions de len), performances à l'échelle du jeu
+        f16: JET({
+          id: 'f16', name: 'F-16 Fighting Falcon', role: 'Chasseur léger monoréacteur · 9 g',
+          stall: 50, vr: 60, thrust: 27, drag: 0.00043, vne: 335, vle: 95, pitch: 1.8, roll: 4.7, yaw: 0.55, gMax: 9, stab: 1.3,
+          fuelBase: 0.014, fuelThr: 0.19, ab: 1.5, mil: { guns: 510, missiles: 6, flares: 30, armor: 1.0, gunDmg: 9, bombs: 4 },
+          look: { len: 13.7, r: 0.86, span: 9.9, wingY: 0.05, body: '#8b949e', stripe: '#5d6771', pin: '#c8372d', wing: 0x7c858f, wp: [.09, -.2, -.1, -.2], strake: .3, chin: true, tipMis: true, cl: [2.1, 1.75], cz: .25, ventral: true,
+            fin: { x: 0, h: 2.75, p: [-.13, -.42, -.34, -.45] }, stab: { y: 0, z: -.3, hs: .52, c: [1.9, .8], sw: 1.3 }, nozR: .74 }
+        }),
+        f35: JET({
+          id: 'f35', name: 'F-35 Lightning II', role: 'Chasseur furtif · soutes internes',
+          stall: 52, vr: 62, thrust: 28, drag: 0.00046, vne: 325, vle: 95, pitch: 1.6, roll: 3.8, yaw: 0.5, gMax: 9, stab: 1.6,
+          fuelBase: 0.015, fuelThr: 0.19, ab: 1.45, mil: { guns: 220, missiles: 6, flares: 32, armor: 1.2, gunDmg: 13, bombs: 4 },
+          look: { len: 14.3, r: 1.1, span: 10.7, wingY: 0.12, body: '#6f777f', stripe: '#565e66', pin: '#aab2ba', wing: 0x686f77, wp: [.12, -.23, -.09, -.17], strake: .16, ex: 1.75, intk: { s: 1.45, x: .98, y: .05, ex: 2.4, zb: -.24 }, cl: [1.7, 1.35], cz: .235, bay: true,
+            fin: { x: .95, y: .3, tilt: .4, h: 2.35, p: [-.16, -.37, -.29, -.4] }, stab: { y: .05, z: -.35, hs: .62, x0: .75, c: [2.7, 1.3], sw: 1.5 }, nozR: .78 }
+        }),
+        a10: JET({
+          id: 'a10', name: 'A-10 Thunderbolt II', role: 'Appui-feu · canon GAU-8 · très blindé',
+          stall: 39, vr: 47, thrust: 13.5, drag: 0.00055, vne: 220, vle: 90, pitch: 1.15, roll: 2.2, yaw: 0.45, gMax: 7, stab: 1.6,
+          fuelBase: 0.011, fuelThr: 0.14, ab: 1, snd: 1.6, mil: { guns: 1174, missiles: 4, flares: 48, armor: 2.6, gunDmg: 18, bombs: 12 },
+          look: { len: 14.6, r: 0.92, span: 17.5, wingY: -0.35, straight: true, pods: true, podX: 1.45, podY: 1.15, podZ: [-.37, -.13], podR: 1.12, body: '#7b838a', stripe: '#565e66', pin: '#e0c060', wing: 0x727a81, wp: [.07, -.11, .02, -.1], cl: [1.55, 1.5], cz: .32, gat: true, spons: true,
+            fus: [[-.5, .16, .22, .25], [-.36, .5, .6, .12], [-.12, .86, .94, .02], [.08, .92, 1, 0], [.26, .9, 1, .02], [.4, .78, .84, -.06], [.5, .56, .58, -.16], [.57, .24, .28, -.22], [.6, 0, 0, -.24]],
+            fin: { x: 2.72, y: -.1, h: 2.3, p: [-.4, -.55, -.43, -.54] }, stab: { y: .22, z: -.44, hs: .3, c: [1.9, 1.6], sw: .15 } }
+        }),
+        f5: JET({
+          id: 'f5', name: 'F-5 Tiger II', role: 'Chasseur léger biréacteur · vif en roulis',
+          stall: 53, vr: 64, thrust: 21, drag: 0.0004, vne: 315, vle: 95, pitch: 1.6, roll: 4.9, yaw: 0.55, gMax: 7.5, stab: 1.2,
+          fuelBase: 0.012, fuelThr: 0.16, ab: 1.45, abrk: true, mil: { guns: 560, missiles: 4, flares: 20, armor: 0.9, gunDmg: 8, bombs: 2 },
+          look: { len: 13.4, r: 0.74, span: 8.1, wingY: -0.3, body: '#b9a27a', stripe: '#7d5f3c', pin: '#c8372d', wing: 0xb09a72, wp: [.03, -.17, -.06, -.17], strake: .13, tipMis: true, cl: [1.9, 1.6], cz: .25, tw: { x: .5, y: 0, r: .5 }, intk: { s: .78, x: 1.12, y: .1, zf: .08, zb: -.2 }, dorsal: true,
+            fin: { x: 0, h: 2.5, p: [-.2, -.42, -.35, -.44] }, stab: { y: -.2, z: -.33, hs: .5, c: [1.6, .7], sw: .9 } }
+        }),
+        mirage: JET({
+          id: 'mirage', name: 'Mirage 2000', role: 'Chasseur delta français · intercepteur',
+          stall: 51, vr: 61, thrust: 26, drag: 0.00041, vne: 340, vle: 95, pitch: 1.75, roll: 4.5, yaw: 0.5, gMax: 9, stab: 1.2,
+          fuelBase: 0.014, fuelThr: 0.185, ab: 1.5, abrk: true, mil: { guns: 250, missiles: 6, flares: 28, armor: 1.0, gunDmg: 12, bombs: 4 },
+          look: { len: 13.2, r: 0.8, span: 9.1, wingY: -0.32, delta: true, tailless: true, body: '#7f97ad', stripe: '#5a7087', pin: '#e8501e', wing: 0x758da3, wp: [.13, -.36, -.3, -.36], intk: { s: 1, x: 1.05, y: .08, cone: true }, cl: [1.8, 1.55], cz: .27, dorsal: true, probe: true,
+            fin: { x: 0, h: 2.9, p: [-.06, -.41, -.36, -.45] }, nozR: .78 }
+        }),
+        mig35: JET({
+          id: 'mig35', name: 'MiG-35', role: 'Multirôle biréacteur · poussée vectorielle', tv: true,
+          stall: 51, vr: 61, thrust: 29, drag: 0.00044, vne: 335, vle: 95, pitch: 1.8, roll: 4.1, yaw: 0.6, gMax: 9, stab: 1.2,
+          fuelBase: 0.017, fuelThr: 0.21, ab: 1.45, abrk: true, mil: { guns: 300, missiles: 6, flares: 32, armor: 1.2, gunDmg: 11, bombs: 4 },
+          look: { len: 15.4, r: 0.86, span: 12, wingY: 0.12, body: '#8f9ba6', stripe: '#66727e', pin: '#c8372d', wing: 0x828e99, wp: [.08, -.21, -.12, -.21], strake: .3, tun: { x: 1.22, y: -.42, w: .66, h: .56, zf: .13, r: .6 }, cl: [1.9, 1.6], cz: .285, dorsal: true,
+            fus: [[-.42, .12, .14, .12], [-.3, .5, .4, .12], [-.1, .95, .66, .12], [.06, 1, .84, .1], [.2, .86, .94, .06], [.32, .72, .8, -.02], [.43, .5, .54, -.1], [.53, .24, .26, -.14], [.6, 0, 0, -.16]],
+            fin: { x: 2.0, y: .1, tilt: .1, h: 2.75, p: [-.14, -.35, -.31, -.4] }, stab: { y: -.05, z: -.33, hs: .62, x0: 1.9, c: [2.3, .95], sw: 1.7 } }
+        }),
+        su37: JET({
+          id: 'su37', name: 'Su-37 Flanker-F', role: 'Supermanœuvrable · canards · roi du cobra', tv: true,
+          stall: 50, vr: 60, thrust: 30, drag: 0.00042, vne: 340, vle: 95, pitch: 1.8, roll: 3.9, yaw: 0.65, gMax: 9, stab: 1.1,
+          fuelBase: 0.018, fuelThr: 0.22, ab: 1.45, abrk: true, mil: { guns: 300, missiles: 8, flares: 40, armor: 1.4, gunDmg: 11, bombs: 6 },
+          look: { len: 18.6, r: 0.98, span: 14.7, wingY: 0.2, body: '#8d8a72', stripe: '#5e5a45', pin: '#d8b13a', wing: 0x85826b, wp: [.07, -.2, -.1, -.2], strake: .27, tun: { x: 1.42, y: -.42, w: .68, h: .56, zf: .1, r: .62 }, cl: [1.95, 1.7], cz: .3, dorsal: true, canards: true, sting: true, tipMis: true,
+            fus: [[-.42, .2, .2, .06], [-.3, .5, .38, .1], [-.1, 1, .6, .14], [.06, 1, .8, .14], [.2, .84, .92, .16], [.32, .7, .8, .04], [.43, .5, .54, -.12], [.53, .24, .26, -.22], [.6, 0, 0, -.27]],
+            fin: { x: 2.2, y: .05, tilt: 0, h: 3.1, p: [-.13, -.33, -.27, -.36] }, stab: { y: -.08, z: -.32, hs: .64, x0: 2.05, c: [2.9, 1.2], sw: 2 } }
+        }),
       });
       const ENEMY_JET = { look: { len: 12.5, r: 0.85, span: 9.5, wingY: -0.15, body: '#2f3238', stripe: '#9e1b1f', pin: '#ff4d4d', wing: 0x34373e }, mil: { missiles: 2 } };
       const ACE_JET = { look: { len: 14, r: 0.9, span: 10.5, wingY: -0.15, twinTail: true, body: '#121316', stripe: '#c9a227', pin: '#ffd34d', wing: 0x18191c }, mil: { missiles: 4 } };
@@ -8416,8 +8706,8 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
 
       // ════════════════════════ Peintures militaires ════════════════════════
       // Schémas : gris bicolore (Épervier), camouflage (Harfang, Titan), hostile (sombre à marques rouges)
-      const SCHEME = { epervier: 'gray', harfang: 'camo', titan: 'camo' };
-      const SERIAL = { epervier: ['EP', '117'], harfang: ['HF', '204'], titan: ['TN', '331'] };
+      const SCHEME = { epervier: 'gray', harfang: 'camo', titan: 'camo', f16: 'gray', f35: 'gray', a10: 'gray', f5: 'camo', mirage: 'gray', mig35: 'gray', su37: 'camo' };
+      const SERIAL = { epervier: ['EP', '117'], harfang: ['HF', '204'], titan: ['TN', '331'], f16: ['FF', '016'], f35: ['LT', '035'], a10: ['WH', '210'], f5: ['TG', '505'], mirage: ['MR', '200'], mig35: ['MG', '35'], su37: ['SU', '711'] };
       const tone = (col, k) => { const c = new THREE.Color(col); if (k > 0) c.lerp(new THREE.Color(1, 1, 1), k); else c.multiplyScalar(1 + k); return css(c); };
       // Taches arrondies (courbes passant par les milieux d'un polygone irrégulier), tirage déterministe
       function camo(g, rng, x0, y0, w, h, cols, n, size, sx = 1.6) {
@@ -8567,7 +8857,7 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
         for (const sd of [-1, 1]) K.add(new THREE.BoxGeometry(0.006, 0.4, 0.012), A.frame, sd * (hw / 2 + 0.004), eyeY - 0.08, hz);
       }
       function drawJetCockpit() {
-        const ac = AC, combat = CB.active, G = '#4dff8c', AM2 = '#ffb23d', RD2 = '#ff4a3a', kt = S.speed * 1.944, ft = S.alt * 3.281;
+        const ac = AC, combat = armed(), G = '#4dff8c', AM2 = '#ffb23d', RD2 = '#ff4a3a', kt = S.speed * 1.944, ft = S.alt * 3.281;
         JCK.eye.copy(cockpitPos); JCK.hud.uniforms.gain.value = lerp(3.0, 0.9, ENV.night);              // plus discret la nuit
         JCK.mat.color.setScalar(FXU.hdr.value ? lerp(1.5, 0.8, ENV.night) : 1);
         // Écrans : horizon et vol · armement · moteur
@@ -8582,9 +8872,9 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
           g.textAlign = 'left'; g.fillStyle = G; g.fillText('ARMEMENT', x0, 34);
           const led = (x, y, on, col, txt) => { g.fillStyle = on ? col : '#1a1d20'; g.beginPath(); g.arc(x, y, 13, 0, 7); g.fill(); if (on) { g.fillStyle = 'rgba(255,255,255,.75)'; g.beginPath(); g.arc(x, y, 5, 0, 7); g.fill(); } g.fillStyle = on ? col : '#3c454c'; g.font = "700 30px 'JetBrains Mono', monospace"; g.fillText(txt, x + 26, y); };
           for (let i = 0; i < nm; i++) led(x0 + 16 + (i % 3) * 104, 92 + Math.floor(i / 3) * 54, i < left, G, 'M' + (i + 1));
-          led(x0 + 16, 220, combat ? CB.ammo > 0 : true, !!keys['f'] && combat ? RD2 : AM2, `CANON ${combat ? CB.ammo : ac.mil ? ac.mil.guns : ''}`);
+          led(x0 + 16, 220, combat ? CB.ammo > 0 : true, !!keys['f'] && combat ? RD2 : AM2, `CANON ${combat ? Math.floor(CB.ammo) : ac.mil ? ac.mil.guns : ''}`);
           led(x0 + 16, 276, combat ? CB.flr > 0 : true, AM2, `LEURRES ${combat ? CB.flr : ac.mil ? ac.mil.flares : ''}`);
-          led(x0 + 16, 332, combat && CB.lockT >= 1, RD2, 'VERROU'); led(x0 + 16, 388, combat && CB.enemies.length > 0, RD2, 'MAITRE ARMÉ'); led(x0 + 16, 444, S.gearPos > 0.98, G, 'TRAIN');
+          led(x0 + 16, 332, combat && CB.lockT >= 1, RD2, 'VERROU'); led(x0 + 16, 388, CB.free ? !S.gearTarget : combat && CB.enemies.length > 0, RD2, 'MAITRE ARMÉ'); led(x0 + 16, 444, S.gearPos > 0.98, G, 'TRAIN');
           const x1 = 2 * W3 + 20; g.fillStyle = G; g.fillText('MOTEUR', x1, 34);
           const bar = (y, k, lab, col) => { g.fillStyle = '#0f1a15'; g.fillRect(x1, y, 290, 26); g.fillStyle = col; g.fillRect(x1, y, 290 * clamp(k, 0, 1), 26); g.fillStyle = '#cfe9da'; g.font = "700 26px 'JetBrains Mono', monospace"; g.fillText(lab, x1, y - 18); };
           bar(100, S.throttle, `GAZ ${Math.round(S.throttle * 100)} %`, G); bar(190, S.fuel / 100, `CARB ${Math.round(S.fuel)} %`, S.fuel < 15 ? RD2 : G); bar(280, S.ab ? 1 : S.throttle * 0.6, 'T° TUYÈRE', S.ab ? RD2 : AM2);
@@ -8601,7 +8891,7 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
           g.textAlign = 'center'; const hd = S.hdg; for (let a = Math.ceil((hd - 11) / 5) * 5; a <= hd + 11; a += 5) { const x = C + (a - hd) * 24; g.beginPath(); g.moveTo(x, 172); g.lineTo(x, a % 10 ? 160 : 152); g.stroke(); if (a % 10 === 0) g.fillText(String(((a + 360) % 360) / 10).padStart(2, '0'), x, 130); }
           g.beginPath(); g.moveTo(C, 178); g.lineTo(C - 9, 194); g.lineTo(C + 9, 194); g.closePath(); g.stroke();
           g.textAlign = 'left'; g.font = "700 44px 'JetBrains Mono', monospace"; g.fillText(`G ${S.g.toFixed(1)}`, 40, 620); g.fillText(`M ${(S.speed / 340).toFixed(2)}`, 40, 672); if (S.ab) g.fillText('PC', 40, 724);
-          if (combat) { g.fillText(`MSL ${CB.msl}`, 790, 620); g.fillText(`CAN ${CB.ammo}`, 790, 672); if (CB.lockT >= 1) { g.fillStyle = '#ff5a45'; g.font = "700 40px 'JetBrains Mono', monospace"; g.textAlign = 'center'; g.fillText('TIR', C, 790); } }
+          if (combat) { g.fillText(`MSL ${CB.msl}`, 790, 620); g.fillText(`CAN ${Math.floor(CB.ammo)}`, 790, 672); if (CB.lockT >= 1) { g.fillStyle = '#ff5a45'; g.font = "700 40px 'JetBrains Mono', monospace"; g.textAlign = 'center'; g.fillText('TIR', C, 790); } }
           t.needsUpdate = true; }
       }
       const _hq = new THREE.Quaternion();
@@ -8609,65 +8899,99 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
       // ════════════════════════ Modèle 3D des jets ════════════════════════
       function buildJet(ac, hostile) {
         const L = ac.look, A = airMats(), root = new THREE.Group(), K = kit();
-        const len = L.len, r = L.r, s = L.span / 2, wy = L.wingY, ex = 2.5;
+        const len = L.len, r = L.r, s = L.span / 2, wy = L.wingY, ex = L.ex || 2.5;
         const seed = [...(ac.id || L.body + (hostile ? 'h' : ''))].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) | 0, 7);
         // Fuselage : pointe avant à 0,6·len, tuyère à −0,42·len (mêmes cotes que l'ancien modèle)
-        const sec = smoothSec([[-.42, .66, .66, 0], [-.3, .95, .84, .02], [-.1, 1.08, .9, .05], [.05, 1, .9, .08], [.18, .74, .86, .16], [.3, .56, .64, .06], [.42, .38, .42, -.02], [.52, .2, .22, -.05], [.6, 0, 0, -.06]]
+        const sec = smoothSec((L.fus || [[-.42, .66, .66, 0], [-.3, .95, .84, .02], [-.1, 1.08, .9, .05], [.05, 1, .9, .08], [.18, .74, .86, .16], [.3, .56, .64, .06], [.42, .38, .42, -.02], [.52, .2, .22, -.05], [.6, 0, 0, -.06]])
           .map(([z, a, b, y]) => [z * len, a * r, b * r, y * r]), 4);
         const topAt = z => { const q = secAt(sec, z); return q[3] + q[2]; };
         let rf, rb, tf, tb;
-        if (L.delta) { rf = len * 0.12; rb = -len * 0.38; tf = -len * 0.3; tb = -len * 0.38; }
+        if (L.wp) [rf, rb, tf, tb] = L.wp.map(v => v * len);
+        else if (L.delta) { rf = len * 0.12; rb = -len * 0.38; tf = -len * 0.3; tb = -len * 0.38; }
         else if (L.straight) { rf = len * 0.04; rb = -len * 0.12; tf = len * 0.01; tb = -len * 0.09; }
         else { rf = len * 0.06; rb = -len * 0.3; tf = -len * 0.2; tb = -len * 0.29; }
         const W = {
           s, y: wy, dih: L.straight ? 0.02 : -0.03, le: e => rf + (tf - rf) * e, c: e => (rf + (tf - rf) * e) - (rb + (tb - rb) * e),
           t0: L.straight ? 0.12 : 0.055, t1: L.straight ? 0.1 : 0.04, fh: 0.74, flap: [r * 1.05 / s, L.delta ? 0.28 : 0.43], ail: L.delta ? [0.3, 0.88] : [0.45, 0.9], u: x => 0.5 + x / (2 * s)
         };
-        const fh = 1.6 + r, f0 = -len * 0.16, f1 = -len * 0.44, t0 = -len * 0.36, t1 = -len * 0.47;
+        const FN = L.fin || { x: L.twinTail ? 0.75 : 0, y: 0.35, tilt: L.twinTail ? 0.22 : 0, h: 1.6 + r, p: [-.16, -.44, -.36, -.47] };
+        const fh = FN.h, [f0, f1, t0, t1] = FN.p.map(v => v * len);
         const F = { h: fh, c: e => (f0 - f1) + ((t0 - t1) - (f0 - f1)) * e };
-        const cz = len * 0.22, cz0 = cz - 1.75 * r, cz1 = cz + 1.65 * r;
+        const CL = L.cl || [1.75, 1.65], cz = len * (L.cz || 0.22), cz0 = cz - CL[0] * r, cz1 = cz + CL[1] * r;
         const body = paintMat(paintJetBody(ac, hostile, sec, ex, { len, cz0, cz1, seed }), true);
         const wingM = paintMat(paintJetWing(ac, hostile, W, seed + 1), true), tailM = paintMat(paintJetTail(ac, hostile, F, seed + 2), true);
         const trimB = trimMat(L.body, true), trimW = trimMat(L.wing, true);
         bodyGeo(K, sec, ex, body, cz0 + (cz1 - cz0) * 0.15, cz0 + (cz1 - cz0) * 0.85, A.seat);   // ouvert sous la verrière (vue cockpit)
 
         // Entrées d'air latérales (lèvre, conduit sombre, fond) ou réacteurs en nacelles (Titan)
-        if (!L.pods) for (const sd of [-1, 1]) {
-          const ix = sd * r * 1.12, iy = -r * 0.14, zf = len * 0.15, zb = -len * 0.16;
-          const is = smoothSec([[zb, .1, .3, 0], [zb + (zf - zb) * .5, .32, .46, 0], [zf - .4, .34, .48, 0], [zf, .32, .46, 0]].map(([z, a, b2, y]) => [z, a * r, b2 * r, y]), 3);
+        const IK = Object.assign({ s: 1, x: 1.12, y: -0.14, zf: 0.15, zb: -0.16, ex: 4 }, L.intk);
+        if (!L.pods && !L.chin && !L.tun) for (const sd of [-1, 1]) {
+          const ix = sd * r * IK.x, iy = r * IK.y, zf = len * IK.zf, zb = len * IK.zb;
+          const is = smoothSec([[zb, .1, .3, 0], [zb + (zf - zb) * .5, .32, .46, 0], [zf - .4, .34, .48, 0], [zf, .32, .46, 0]].map(([z, a, b2, y]) => [z, a * r * IK.s, b2 * r * IK.s, y]), 3);
           const q = is[is.length - 1];
-          K.add(loftGeo(is, 20, 4, 0, 1, false), trimB, ix, iy, 0);
-          K.add(loftGeo(is.filter(p => p[0] >= zf - 1.0).map(p => [p[0], p[1] * 0.86, p[2] * 0.9, 0]), 20, 4, 0, 1, false), A.soot, ix, iy, 0);
-          K.add(loftGeo([[zf, q[1], q[2], 0], [zf, q[1] * 0.86, q[2] * 0.9, 0]], 20, 4, 0, 1, false), A.rubber, ix, iy, 0);
+          K.add(loftGeo(is, 20, IK.ex, 0, 1, false), trimB, ix, iy, 0);
+          K.add(loftGeo(is.filter(p => p[0] >= zf - 1.0).map(p => [p[0], p[1] * 0.86, p[2] * 0.9, 0]), 20, IK.ex, 0, 1, false), A.soot, ix, iy, 0);
+          K.add(loftGeo([[zf, q[1], q[2], 0], [zf, q[1] * 0.86, q[2] * 0.9, 0]], 20, IK.ex, 0, 1, false), A.rubber, ix, iy, 0);
           K.add(new THREE.CircleGeometry(1, 20), A.hole, ix, iy, zf - 0.95, 0, 0, 0, q[1] * 0.86, q[2] * 0.9, 1);
+          if (IK.cone) K.add(new THREE.ConeGeometry(q[1] * 0.62, 1.5, 18), trimW, ix - sd * q[1] * 0.25, iy, zf - 0.25, H90);          // souris
         }
+        // Entrée d'air ventrale (F-16) ou deux tunnels moteur sous l'aile (MiG, Sukhoï) : conduit creux, lèvre, corps jusqu'à la tuyère
+        const duct = (x, y, w, h, zf, keys, e, rake) => {
+          const is = smoothSec(keys, 3), lip = [[zf, w, h, 0], [zf, w * 0.88, h * 0.88, 0]], sh = g => { const p = g.attributes.position; for (let i = 0; i < p.count; i++) if (p.getZ(i) > zf - 1.2) p.setZ(i, p.getZ(i) + p.getY(i) * rake); g.computeVertexNormals(); return g; };
+          K.add(sh(loftGeo(is, 24, e, 0, 1, false)), trimB, x, y, 0); K.add(sh(loftGeo(lip, 24, e, 0, 1, false)), A.rubber, x, y, 0);
+          K.add(sh(loftGeo([[zf - 1.4, w * 0.86, h * 0.86, 0], [zf, w * 0.88, h * 0.88, 0]], 24, e, 0, 1, false)), A.soot, x, y, 0);
+          K.add(new THREE.CircleGeometry(1, 24), A.hole, x, y, zf - 1.35, 0, 0, 0, w * 0.88, h * 0.88, 1);
+        };
+        if (L.chin) duct(0, -r * 0.92, r * 0.66, r * 0.42, len * 0.2, [[-len * .24, .1 * r, .12 * r, .4 * r], [-len * .1, .55 * r, .36 * r, .2 * r], [len * .08, .66 * r, .42 * r, 0], [len * .2, .66 * r, .42 * r, 0]], 2.6, 0.15);
+        if (L.tun) { const T = L.tun; for (const sd of [-1, 1]) duct(sd * T.x * r, T.y * r, T.w * r, T.h * r, len * T.zf, [[-len * .4, T.r * r, T.r * r, .1 * r], [-len * .24, T.r * r * 1.08, T.r * r * 1.08, .06 * r], [-len * .06, T.w * r, T.h * r, 0], [len * T.zf, T.w * r, T.h * r, 0]], 3.2, 0.55); }
+        const PX = L.podX || 1.5, PY = L.podY || r * 0.75, PZ = L.podZ || [-.43, -.13], PK = L.podR || 1;
         if (L.pods) for (const sd of [-1, 1]) {
-          const px = sd * 1.5, py = r * 0.75, z0 = -len * 0.43, z1 = -len * 0.13;
-          K.add(loftGeo(smoothSec([[z0, .5, .5, 0], [z0 + .5, .62, .62, 0], [z1 - .9, .74, .74, 0], [z1, .7, .7, 0]], 3), 22, 2, 0, 1, false), trimW, px, py, 0);
-          K.add(loftGeo([[z1, .7, .7, 0], [z1, .58, .58, 0]], 22, 2, 0, 1, false), A.rubber, px, py, 0);
+          const px = sd * PX, py = PY, z0 = len * PZ[0], z1 = len * PZ[1];
+          K.add(loftGeo(smoothSec([[z0, .5, .5, 0], [z0 + .5, .62, .62, 0], [z1 - .9, .74, .74, 0], [z1, .7, .7, 0]].map(q => [q[0], q[1] * PK, q[2] * PK, 0]), 3), 22, 2, 0, 1, false), trimW, px, py, 0);
+          K.add(loftGeo([[z1, .7 * PK, .7 * PK, 0], [z1, .58 * PK, .58 * PK, 0]], 22, 2, 0, 1, false), A.rubber, px, py, 0);
           K.add(new THREE.CircleGeometry(0.6, 22), A.steel, px, py, z1 - 0.3);
           K.add(new THREE.ConeGeometry(0.16, 0.3, 12), A.rubber, px, py, z1 - 0.15, H90);
           K.add(foilGeo([{ p: V3(sd * 0.45 * r, r * 0.55, z1 - 0.6), c: 2.4, t: 0.1, u: 0.5, cd: NZ, td: AX }, { p: V3(px - sd * 0.1, py - 0.45, z1 - 0.8), c: 2.0, t: 0.1, u: 0.5, cd: NZ, td: AX }], 0, 1, 6), trimB);
         }
         // Tuyères à volets (métal), conduit sombre, turbine, flamme de postcombustion
-        const noz = L.pods ? [[-1.5, r * 0.75, -len * 0.43, 0.5], [1.5, r * 0.75, -len * 0.43, 0.5]] : [[0, 0, -len * 0.42, r * 0.66]];
+        const noz = L.pods ? [[-PX, PY, len * PZ[0], 0.5], [PX, PY, len * PZ[0], 0.5]]
+          : L.tun ? [-1, 1].map(sd => [sd * L.tun.x * r, (L.tun.y + 0.1) * r, -len * 0.4, L.tun.r * r]) : L.tw ? [-1, 1].map(sd => [sd * L.tw.x * r, L.tw.y * r, -len * 0.42, L.tw.r * r]) : [[0, 0, -len * 0.42, r * (L.nozR || 0.66)]];
         for (const [nx, ny, nz, rr] of noz) {
-          const nl = len * 0.075;
-          K.add(new THREE.CylinderGeometry(rr, rr * 0.86, nl, 20, 1, true), A.nozzle, nx, ny, nz - nl / 2, H90);
-          K.add(new THREE.CylinderGeometry(rr * 0.82, rr * 0.8, nl * 0.95, 20, 1, true), A.soot, nx, ny, nz - nl / 2, H90);
+          const nl = Math.min(len * 0.075, rr * 1.9), NG = new THREE.Group(), NK = kit(); NG.position.set(nx, ny, nz); NG.userData.part = 'noz'; root.add(NG);   // tuyère sur pivot : section variable, poussée vectorielle
+          NK.add(new THREE.CylinderGeometry(rr, rr * 0.86, nl, 20, 1, true), A.nozzle, 0, 0, -nl / 2, H90);
+          NK.add(new THREE.CylinderGeometry(rr * 0.82, rr * 0.8, nl * 0.95, 20, 1, true), A.soot, 0, 0, -nl / 2, H90);
+          NK.build(NG);
           K.add(new THREE.CircleGeometry(rr * 0.82, 20), A.steel, nx, ny, nz - 0.05, 0, Math.PI, 0);
           K.add(new THREE.ConeGeometry(rr * 0.3, rr * 0.7, 12), A.steel, nx, ny, nz - 0.05 - rr * 0.35, -H90);
-          const fl = flame(rr * 0.9, len * 0.35); fl.position.set(nx, ny, nz - nl); fl.userData.part = 'flame'; root.add(fl);
+          const fl = flame(rr * 0.9, Math.min(len * 0.35, 5.2)); fl.position.set(0, 0, -nl); fl.userData.part = 'flame'; NG.add(fl);
+        }
+        if (L.sting) K.add(loftGeo(smoothSec([[-len * .54, .05, .05, .1], [-len * .5, .2, .2, .1], [-len * .4, .24, .24, .08], [-len * .28, .3, .3, .1]].map(q => [q[0], q[1] * r, q[2] * r, q[3] * r]), 4), 18, 2), trimB);
+        if (L.ventral) for (const sd of [-1, 1]) K.add(foilGeo([{ p: V3(sd * r * 0.45, -r * 0.55, -len * 0.24), c: 1.5, t: 0.05, u: 0.5, cd: NZ, td: AX }, { p: V3(sd * r * 0.75, -r * 1.05, -len * 0.27), c: 1.0, t: 0.05, u: 0.5, cd: NZ, td: AX }], 0, 1, 5), trimB);
+        if (L.gat) {   // canon GAU-8 : sept tubes sur un barillet tournant (P.gat)
+          const G7 = new THREE.Group(), GK = kit(); G7.position.set(0.12, -0.42 * r, len * 0.565); G7.userData.part = 'gat'; root.add(G7);
+          for (let i = 0; i < 7; i++) GK.add(new THREE.CylinderGeometry(0.035, 0.035, 1.3, 8), A.steel, Math.cos(i * 0.8976) * 0.1, Math.sin(i * 0.8976) * 0.1, 0.25, H90);
+          GK.add(new THREE.CylinderGeometry(0.15, 0.15, 0.1, 16), A.nozzle, 0, 0, 0.72, H90); GK.add(new THREE.CylinderGeometry(0.16, 0.19, 0.5, 16), A.nozzle, 0, 0, -0.35, H90); GK.build(G7);
+        }
+        if (L.spons) for (const sd of [-1, 1]) K.add(loftGeo(smoothSec([[-len * .15, .05, .06, 0], [-len * .09, .3, .3, 0], [len * .06, .34, .34, 0], [len * .1, .06, .08, 0]], 4), 16, 2), trimW, sd * r * 2.6, wy - 0.22, 0);
+        if (L.probe) { rod(K, trimB, V3(0.32 * r, 0.62 * r, cz1 - 0.2), V3(0.36 * r, 0.95 * r, cz1 + 1.1), 0.05); rod(K, A.steel, V3(0.36 * r, 0.95 * r, cz1 + 1.1), V3(0.36 * r, 0.98 * r, cz1 + 1.5), 0.035); }
+        if (L.dorsal) {   // aérofrein dorsal, charnière à l'avant (P.abrk)
+          const z1 = cz0 - r * 0.45, H = new THREE.Group(), HK = kit(); H.position.set(0, topAt(z1) - 0.01, z1); H.userData.part = 'abrk'; root.add(H);
+          HK.add(rbox(r * 0.85, 0.05, len * 0.12, 0.02), trimB, 0, 0, -len * 0.06); HK.build(H); H.userData.rest = Math.atan2(topAt(z1 - len * 0.12) - topAt(z1), len * 0.12);
+        }
+        if (L.bay) for (const sd of [-1, 1]) {   // trappes de soute : charnière extérieure (P.bays)
+          const q = secAt(sec, len * 0.02), D = new THREE.Group(), DK2 = kit(); D.position.set(sd * r * 0.66, q[3] - q[2] * 0.86, len * 0.02); D.userData.part = 'bay'; D.userData.side = sd; root.add(D);
+          DK2.add(rbox(r * 0.6, 0.05, len * 0.2, 0.02), trimB, -sd * r * 0.3, -0.05, 0); DK2.build(D);
         }
 
         // Verrière (verre doré), rails et arceau, siège éjectable, pilote, viseur tête haute
         const yb = r * 0.6, hp = r * 0.8, wc = r * 0.6;
         const csec = smoothSec([[0, .4, .25], [.2, .9, .85], [.45, 1, 1], [.7, .9, .82], [1, .4, .1]].map(([t, a, b2]) => [cz0 + (cz1 - cz0) * t, wc * a, hp * b2, yb]), 3);
         const glass = acMat(envMat({ color: hostile ? 0x3a1414 : 0x8a6a2a, roughness: 0.04, metalness: 0.95, transparent: true, opacity: 0.5 }, 1.5), { rim: 0.25, glass: true });
-        K.add(loftGeo(csec, 28, 2), glass); innerGlass(root, loftGeo(csec, 28, 2, 0.25, 0.75, false));
+        const CG = new THREE.Group(), CK2 = kit(), ty = -yb, tz0 = -cz0; CG.position.set(0, yb, cz0); CG.userData.part = 'canopy'; root.add(CG);   // charnière arrière (P.canopy)
+        CK2.add(loftGeo(csec, 28, 2), glass, 0, ty, tz0); innerGlass(CG, loftGeo(csec, 28, 2, 0.25, 0.75, false).translate(0, ty, tz0));
         const cs = csec.map(q => [q[0], q[1] * 1.015, q[2] * 1.015, yb]), zw = cz0 + (cz1 - cz0) * 0.74, qw = secAt(cs, zw);
-        K.add(loftGeo(cs, 2, 2, 0.255, 0.268), A.frame); K.add(loftGeo(cs, 2, 2, 0.732, 0.745), A.frame);
-        K.add(loftGeo([[zw - 0.035, qw[1], qw[2], yb], [zw + 0.035, qw[1], qw[2], yb]], 20, 2, 0.255, 0.745), A.frame);
+        CK2.add(loftGeo(cs, 2, 2, 0.255, 0.268), A.frame, 0, ty, tz0); CK2.add(loftGeo(cs, 2, 2, 0.732, 0.745), A.frame, 0, ty, tz0);
+        CK2.add(loftGeo([[zw - 0.035, qw[1], qw[2], yb], [zw + 0.035, qw[1], qw[2], yb]], 20, 2, 0.255, 0.745), A.frame, 0, ty, tz0); CK2.build(CG);
         const zp = cz0 + (cz1 - cz0) * 0.45, eyeY = yb + hp - 0.14, dy = Math.max(0, eyeY - 0.05 - (yb + 0.33));   // œil haut dans la bulle
         K.add(rbox(0.5, 0.95, 0.32, 0.05), A.seat, 0, yb + 0.05 + dy, zp - 0.42, -0.15);
         cockpitShell(K, A, sec, ex, cz0 + 0.2, cz1, [[-0.3, 0.3]], null, yb - 0.32);
@@ -8683,13 +9007,19 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
 
         // Aile, apex de bord d'attaque, pylônes et missiles (P.pylons)
         const tip = buildWing(root, K, W, wingM, 0);
+        const SK = L.strake || 0.2;
         if (!L.delta && !L.straight) for (const sd of [-1, 1]) {
           const x0 = r * 0.85, x1 = r * 0.85 + 0.8, e1 = x1 / s;
-          K.add(foilGeo([{ p: V3(sd * x0, wy, rf + len * 0.2), c: len * 0.2 + W.c(x0 / s) * 0.3, t: 0.03, u: W.u(sd * x0) }, { p: V3(sd * x1, wy, W.le(e1)), c: W.c(e1) * 0.5, t: 0.04, u: W.u(sd * x1) }], 0, 1, 6), wingM);
+          K.add(foilGeo([{ p: V3(sd * x0, wy, rf + len * SK), c: len * SK + W.c(x0 / s) * 0.3, t: 0.03, u: W.u(sd * x0) }, { p: V3(sd * x1, wy, W.le(e1)), c: W.c(e1) * 0.5, t: 0.04, u: W.u(sd * x1) }], 0, 1, 6), wingM);
         }
         const nMis = ac.mil ? ac.mil.missiles : 2;
-        for (let i = 0; i < nMis; i++) {
-          const side = i % 2 ? 1 : -1, k = Math.floor(i / 2) + 1, px = side * (s * 0.25 * k + 0.3);
+        const nRow = Math.ceil(nMis / 2) - (L.tipMis ? 1 : 0), dx = Math.min(0.25, 0.62 / Math.max(1, nRow - 1));
+        if (!L.bay) for (let i = 0; i < nMis; i++) {
+          const side = i % 2 ? 1 : -1, k = Math.floor(i / 2) + (L.tipMis ? 0 : 1);
+          if (L.tipMis && !k) {   // première paire en bout d'aile
+            const q = tip(1), m = new THREE.Mesh(MIS_GEO, MIS_MAT); m.position.set(side * (s + 0.13), q.p.y, q.p.z - q.c * 0.35); m.castShadow = true; m.userData.part = 'pylon'; root.add(m); continue;
+          }
+          const px = side * (L.tun ? s * (0.42 + dx * 0.8 * (k - 1)) : s * dx * k + (L.straight ? 1.1 : 0.3));
           if (Math.abs(px) > s * 0.95) continue;
           const e = Math.abs(px) / s, zc = rf + (tf - rf) * e - 1.0, wyl = wy + e * s * W.dih;
           K.add(foilGeo([{ p: V3(px, wyl - 0.01, zc + 1.05), c: 1.5, t: 0.09, u: 0.5, cd: NZ, td: AX }, { p: V3(px, wyl - 0.17, zc + 0.85), c: 1.2, t: 0.09, u: 0.5, cd: NZ, td: AX }], 0, 1, 5), trimW);
@@ -8697,22 +9027,28 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
           m.userData.part = 'pylon'; root.add(m);
         }
         // Canards (delta) ou stabilisateurs monoblocs : pièce P.elev
-        if (L.delta) {
+        if (L.tailless) { const e = new THREE.Group(); e.userData.part = 'elev'; root.add(e); }   // delta pur : élevons (P.ail)
+        else if (L.delta) {
           const cg = new THREE.Group(); cg.position.set(0, r * 0.25, len * 0.28); cg.userData.part = 'elev'; root.add(cg);
           const CK = kit(), cs2 = r + 1.4;
           for (const sd of [-1, 1]) CK.add(foilGeo([{ p: V3(0, 0, 0.6), c: 1.1, t: 0.05, u: 0.5 }, { p: V3(sd * cs2, 0, -0.2), c: 0.4, t: 0.04, u: 0.5 + sd * cs2 / (2 * s) }], 0, 1, 6), wingM);
           CK.build(cg);
         } else {
           const hg = new THREE.Group(); hg.position.set(0, 0.05, -len * 0.4); hg.userData.part = 'elev'; root.add(hg);
-          const HK = kit(), hs = s * 0.45;
-          for (const sd of [-1, 1]) HK.add(foilGeo([{ p: V3(0, 0, 0.5), c: 1.6, t: 0.05, u: 0.8 }, { p: V3(sd * hs, 0, -0.9), c: 0.6, t: 0.04, u: 0.8 + sd * 0.2 }], 0, 1, 6), tailM);
+          const T = Object.assign({ y: 0.05, z: -0.4, hs: 0.45, x0: 0, c: [1.6, 0.6], sw: 1.4 }, L.stab), HK = kit(), hs = s * T.hs; hg.position.set(0, T.y, len * T.z);
+          for (const sd of [-1, 1]) HK.add(foilGeo([{ p: V3(sd * T.x0 * r, 0, T.c[0] * 0.32), c: T.c[0], t: L.straight ? 0.1 : 0.05, u: 0.8 }, { p: V3(sd * hs, 0, T.c[0] * 0.32 - T.sw), c: T.c[1], t: L.straight ? 0.09 : 0.04, u: 0.8 + sd * 0.2 }], 0, 1, 6), tailM);
           HK.build(hg);
         }
         // Dérive(s) avec gouverne de direction sur charnière (P.rud, P.rud2)
-        const fins = L.twinTail ? [[-r * 0.75, 0.22], [r * 0.75, -0.22]] : [[0, 0]];
+        if (L.canards) {   // plans canards mobiles (P.canard)
+          const cg = new THREE.Group(), CK = kit(); cg.position.set(0, r * 0.2, len * 0.17); cg.userData.part = 'canard'; root.add(cg);
+          for (const sd of [-1, 1]) CK.add(foilGeo([{ p: V3(sd * r * 0.8, 0, 0.7), c: 1.7, t: 0.05, u: 0.5 }, { p: V3(sd * (r + 2.0), 0, -0.5), c: 0.6, t: 0.04, u: 0.5 + sd * 0.2 }], 0, 1, 6), wingM);
+          CK.build(cg);
+        }
+        const fins = FN.x ? [[-r * FN.x, FN.tilt || 0], [r * FN.x, -(FN.tilt || 0)]] : [[0, 0]], finB = FN.y ?? 0.35;
         let bcn = null;
         fins.forEach(([fx, tilt], i) => {
-          const M = new THREE.Matrix4().makeRotationZ(tilt).setPosition(fx, r * 0.35, 0);
+          const M = new THREE.Matrix4().makeRotationZ(tilt).setPosition(fx, r * finB, 0);
           const fst = e => ({ p: V3(0, e * fh, f0 + (t0 - f0) * e), c: F.c(e), t: 0.05, u: e * 0.55, cd: NZ, td: AX });
           const fr = 0.72, e0 = 0.15, e1 = 0.78;
           for (const [a, b2, fa, fb] of [[0, 1, 0, fr - 0.012], [0, e0 - 0.01, fr, 1], [e1 + 0.01, 1, fr, 1]]) K.addM(foilGeo([fst(a), fst(b2)], fa, fb, 8), tailM, M);
@@ -8731,7 +9067,8 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
         root.add(glowPts([[tL.p.x + 0.06, tL.p.y + 0.02, tz - 0.2, 0xffffff], [-tL.p.x - 0.06, tL.p.y + 0.02, tz - 0.2, 0xffffff]], 2.4, 'strobe'));
         root.add(glowPts([[bcn.x, bcn.y + 0.04, bcn.z, 0xff2020]], 1.4, 'beacon'));
         // Train : jambes oléopneumatiques, compas, trappes, phare sur la jambe de nez
-        for (const [x, z, top, sd] of [[0, len * 0.3, -r * 0.6, 0], [-r * 1.5, -len * 0.08, -r * 0.4, -1], [r * 1.5, -len * 0.08, -r * 0.4, 1]]) {
+        const gxm = L.spons ? r * 2.6 : r * 1.5;
+        for (const [x, z, top, sd] of [[0, len * 0.3, -r * 0.6, 0], [-gxm, -len * 0.08, -r * 0.4, -1], [gxm, -len * 0.08, -r * 0.4, 1]]) {
           const piv = new THREE.Group(); piv.position.set(x, top, z); piv.userData.part = 'gear'; root.add(piv);
           const GK = kit(); gearLeg(GK, A, top + 1.25, sd, true, trimB, null);
           if (!sd) lens(GK, A, 0, -0.42, 0.1, 0xfff6dc, 0.07);
@@ -8759,9 +9096,12 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
           AC.fuelThr = AC.baseFuelThr * (S.ab ? 2.6 : 1);
         } else S.ab = false;
         _updatePlane(dt);
-        if (CB.active) combatUpdate(dt);
+        const free = !CB.active && AC.mil && !S.crashed && !RP.active ? AC.id : null;
+        if (free !== CB.free && !S.crashed) setFree(!!free);
+        if (armed()) combatUpdate(dt);
       };
 
+      const NZA = { k: 1, p: 0, b: 0, g: 0 };
       const _anim = animatePlaneParts;
       animatePlaneParts = function (dt, t) {
         _anim(dt, t);
@@ -8772,7 +9112,19 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
           P.flames.forEach(f => { f.visible = on; f.scale.set(w, len * (0.9 + Math.random() * 0.2), w); });
           FLAME_U.uAB.value += ((S.ab ? 1 : 0) - FLAME_U.uAB.value) * Math.min(1, dt * 6);
         }
-        if (P.pylons) P.pylons.forEach((m, i) => m.visible = !CB.active || i < CB.msl);
+        if (P.pylons) P.pylons.forEach((m, i) => m.visible = !armed() || i < CB.msl);
+        // Tuyères : volets ouverts au ralenti et à la postcombustion, serrés plein gaz sec ; orientables en poussée vectorielle
+        if (P.noz.length) {
+          NZA.k += ((S.ab ? 1.06 : 1 - 0.16 * smoothstep(0.1, 0.85, S.throttle)) - NZA.k) * Math.min(1, dt * 4);
+          NZA.p += ((AC.tv ? clamp(S.ctl.p, -1, 1) * 0.3 : 0) - NZA.p) * Math.min(1, dt * 8);
+          P.noz.forEach((n, i) => { n.scale.set(NZA.k, NZA.k, 1); n.rotation.x = NZA.p + (AC.tv ? (i ? 1 : -1) * S.ctl.r * 0.14 : 0); });
+        }
+        if (P.canopy) P.canopy.rotation.x = -0.75 * smoothstep(0, 1, S.canopy);
+        if (P.canard) P.canard.rotation.x = -0.35 * S.ctl.p - clamp(S.aoa * DEG, -0.4, 0.6) * (S.mv && S.mv.free ? 0.8 : 0.25);
+        if (P.abrk) P.abrk.rotation.x = -P.abrk.userData.rest + 0.95 * smoothstep(0, 1, S.abrk);
+        if (AC.look.tailless) P.ail.forEach(a => a.piv.rotation.x += 0.3 * S.ctl.p);
+        if (P.bays.length) { CB.bayT = Math.max(0, (CB.bayT || 0) - dt); NZA.b += ((CB.bayT > 0 ? 1 : 0) - NZA.b) * Math.min(1, dt * 9); P.bays.forEach(d => d.rotation.z = d.userData.side * 1.45 * NZA.b); }
+        if (P.gat) { NZA.g += ((keys['f'] && armed() && CB.ammo >= 1 ? 42 : 0) - NZA.g) * Math.min(1, dt * 5); P.gat.rotation.z += NZA.g * dt; }
         if (AC.jet && S.cam === 1 && JCK.mat && (JCK.t -= dt) <= 0) { JCK.t = 1 / 15; drawJetCockpit(); }
       };
 
@@ -8782,6 +9134,9 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
       // Changer de carte termine la mission en cours et efface les unités
       const _loadMap = loadMap;
       loadMap = function (id) { if (CB.active) endCombat(); cleanup(); CB.failed = false; return _loadMap(id); };
+
+      const _place = placeAtAirport;   // retour en piste : armes rechargées au prochain pas de vol
+      placeAtAirport = function (id) { if (CB.free) setFree(false); return _place(id); };
 
       const _reset = resetFlight;
       resetFlight = function () { if (CB.custom && CB.active) startCustom(CB.custom); else if (CB.active || CB.failed) startLevel(CB.level); else _reset(); };
@@ -8797,7 +9152,7 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
       drawRadar = function (t) {
         _drawRadar(t);
         const now = performance.now(), dt = Math.min(0.1, (now - lastFrame) / 1000); lastFrame = now;
-        if (CB.enemies.length) drawRadarUnits();
+        if (CB.enemies.length || CB.missiles.length) drawRadarUnits();
         CB.shake *= Math.exp(-dt * 4); CB.dmgFlash = Math.max(0, CB.dmgFlash - dt * 1.2); CB.hitFlash = Math.max(0, CB.hitFlash - dt);
         drawOverlay();
         uiT += dt;
@@ -8805,7 +9160,8 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
           uiT = 0;
           const ab = $('cAb'); ab.style.display = AC.jet ? '' : 'none';
           if (AC.jet) setChip('cAb', S.ab ? 'POSTCOMB.' : 'PC', S.ab ? 'hot' : '');
-          if (CB.active) updatePanel();
+          if (CB.free && (CB.active || !AC.mil || RP.active)) setFree(false);
+          if (armed()) updatePanel();
         }
       };
 
@@ -9162,7 +9518,7 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
               if (segHit(prev, b.m.position, center(e), e.r)) { damageEnemy(e, b.dmg * e.gunK, b.m.position); CB.hits++; CB.hitFlash = 0.15; hit = true; break; }
             }
           } else if (!S.crashed && segHit(prev, b.m.position, plane.position, 6)) { damagePlayer(b.dmg); hit = true; }
-          if (!hit && b.m.position.y < groundAt(b.m.position.x, b.m.position.z)) { spark(b.m.position, 0xc9b28a); hit = true; }
+          if (!hit && (b.m.position.y < groundAt(b.m.position.x, b.m.position.z) || (b.owner === 'player' && buildingAt(b.m.position.x, b.m.position.y, b.m.position.z)))) { spark(b.m.position, 0xc9b28a); hit = true; }
           if (hit || b.life <= 0) { scene.remove(b.m); CB.bullets.splice(i, 1); }
         }
       }
@@ -9204,7 +9560,10 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
               if (!S.crashed && segHit(prev, pos, plane.position, 10)) { damagePlayer(45); boom = true; }
             } else if (mis.target && mis.target.flare && segHit(prev, pos, mis.target.pos, 8)) boom = true;
           }
-          if (pos.y < groundAt(pos.x, pos.z)) boom = true;
+          if (pos.y < groundAt(pos.x, pos.z) || (mis.owner === 'player' && mis.arm <= 0 && buildingAt(pos.x, pos.y, pos.z))) {
+            boom = true;
+            if (mis.owner === 'player') { if (!surfaceAt(pos.x, pos.z).water) explode(pos.clone()); Snd.boom(); }
+          }
           if (boom && mis.owner === 'player') {
             for (const e of CB.enemies) {
               if (!e.alive) continue;
@@ -9222,19 +9581,19 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
         }
       }
       function firePlayerMissile() {
-        if (!CB.active || !AC.mil || S.crashed) return;
+        if (!armed() || !AC.mil || S.crashed) return;
         if (CB.msl <= 0) { toast('Plus de missiles', 'caution'); return; }
         const locked = CB.target && CB.target.alive && CB.lockT >= 1;
         _a.set(0, 0, 1).applyQuaternion(plane.quaternion);
         const side = CB.msl % 2 ? 1 : -1;
         _b.set(side * AC.look.span * 0.25, -0.6, 0).applyQuaternion(plane.quaternion).add(plane.position);
         launchMissile('player', _b, _a, S.speed + 15, locked ? CB.target : null);
-        CB.msl--;
+        CB.msl--; CB.bayT = 1.1;
         Snd.beep(500, 0.15, 0.05);
-        toast(locked ? `Fox 2 ! Missile sur ${CB.target.label}` : 'Missile tiré sans verrouillage', locked ? 'ok' : 'caution');
+        toast(locked ? `Fox 2 ! Missile sur ${CB.target.label}` : CB.free ? 'Missile tiré droit devant' : 'Missile tiré sans verrouillage', locked ? 'ok' : CB.free ? 'info' : 'caution');
       }
       function dropFlares() {
-        if (!CB.active || S.crashed) return;
+        if (!armed() || S.crashed) return;
         if (CB.flr <= 0) { toast('Plus de leurres', 'caution'); return; }
         const n = Math.min(3, CB.flr); CB.flr -= n;
         let last = null;
@@ -9273,10 +9632,11 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
         vOut.copy(S.vel).add(_g.set(0, -1.5, 0));
       }
       function dropBomb() {
-        if (!CB.active || !AC.mil || S.crashed || S.onGround) return;
+        if (!armed() || !AC.mil || S.crashed || S.onGround) return;
+        if (CB.free && S.gearTarget) { toast('Bombes verrouillées : rentrez le train', 'caution'); return; }   // Espace sert aussi aux freins à l'atterrissage
         if (!(CB.bombs > 0)) { toast(AC.mil.bombs ? 'Plus de bombes' : `${AC.name} : pas de bombes`, 'caution'); return; }
         const m = new THREE.Mesh(BOMB_GEO, BOMB_MAT), v = V();
-        bombStart(m.position, v); CB.bombs--;
+        bombStart(m.position, v); CB.bombs--; CB.bayT = 1.1;
         scene.add(m); m.lookAt(_l.copy(m.position).add(v));
         CB.bombsLive.push({ m, v, t: 0 });
         Snd.beep(200, 0.08, 0.05);
@@ -9287,7 +9647,8 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
           b.v.y -= 9.8 * dt; b.v.multiplyScalar(1 - BOMB_DRAG * dt); p.addScaledVector(b.v, dt);
           b.m.lookAt(_l.copy(p).add(b.v));
           const gy = groundAt(p.x, p.z);
-          if (p.y <= gy + 0.3) { p.y = gy; blast(p); scene.remove(b.m); CB.bombsLive.splice(i, 1); }
+          const roof = p.y > gy + 0.3 && buildingAt(p.x, p.y, p.z);
+          if (roof || p.y <= gy + 0.3) { if (!roof) p.y = gy; blast(p); scene.remove(b.m); CB.bombsLive.splice(i, 1); }
           else if (b.t > 60) { scene.remove(b.m); CB.bombsLive.splice(i, 1); }
         }
       }
@@ -9341,7 +9702,7 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
         CB.hp = Math.max(0, CB.hp - d);
         CB.dmgFlash = Math.min(1, CB.dmgFlash + d / 25); CB.shake = Math.min(1, CB.shake + d / 30);
         Snd.beep(120, 0.08, 0.06);
-        if (CB.hp <= 0) crash("Abattu par l'ennemi");
+        if (CB.hp <= 0) crash(CB.free ? 'Détruit par vos propres munitions' : "Abattu par l'ennemi");
       }
 
       // ════════════════════════ Effets (fumée, étincelles) ════════════════════════
@@ -9494,9 +9855,22 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
 
       const CB = {
         active: false, failed: false, level: 0, t: 0, hp: 100, ammo: 0, msl: 0, flr: 0, score: 0, kills: 0, shots: 0, hits: 0,
-        enemies: [], bullets: [], missiles: [], flares: [], puffs: [], smokes: [], pending: [], goals: [], rtb: null, bombs: 0, bombsLive: [], custom: null,
+        enemies: [], bullets: [], missiles: [], flares: [], puffs: [], smokes: [], pending: [], goals: [], rtb: null, bombs: 0, bombsLive: [], custom: null, free: null, helpWas: null,
         target: null, lockT: 0, lockBeep: 0, warnBeep: 0, gunCd: 0, dmgFlash: 0, hitFlash: 0, shake: 0, radarDown: false, tDist: 0
       };
+      // Vol libre : un avion militaire garde ses armes hors mission (CB.free). Pas d'ennemis, d'objectifs ni de score.
+      const armed = () => CB.active || CB.free;
+      function setFree(on) {
+        if (on) {
+          const m = AC.mil; cleanup();
+          Object.assign(CB, { free: AC.id, hp: 100, ammo: m.guns, msl: m.missiles, flr: m.flares, bombs: m.bombs || 0, lockT: 0, rtb: null, radarDown: false, incoming: false, repairing: false, dmgFlash: 0, shake: 0, gunCd: 0, bombKey: true });
+          if (CB.helpWas == null) { CB.helpWas = $('help').style.display; $('help').style.display = 'none'; }   // même coin de l'écran que le panneau d'armement
+        } else {
+          CB.free = null;
+          if (!CB.active) { cleanup(); $('cbPanel').style.display = 'none'; $('cbBanner').className = ''; if (CB.helpWas != null) $('help').style.display = CB.helpWas; }
+          CB.helpWas = null;
+        }
+      }
       const raw = Store.load() || {};
       DB.combat = Object.assign({ unlocked: 1, unlockedSol: 1, best: {}, ac: 'epervier', start: 'base' }, raw.combat);
 
@@ -9636,9 +10010,9 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
         }
       }
       function combatUpdate(dt) {
-        if (!CB.active || S.crashed) return;
+        if (!armed() || S.crashed) return;
         CB.t += dt;
-        for (const p of CB.pending) if (!p.done && CB.t >= p.delay) {
+        if (CB.active) for (const p of CB.pending) if (!p.done && CB.t >= p.delay) {
           p.done = true; spawnGroup(p); toast(`Nouveaux contacts : ${p.n} × ${UNIT[p.kind].label}`, 'caution');
         }
         // Canon
@@ -9651,6 +10025,7 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
             _b.copy(_a).add(_c.set(rnd(-0.004, 0.004), rnd(-0.004, 0.004), rnd(-0.004, 0.004))).normalize();
             _d.copy(plane.position).addScaledVector(_a, AC.look.len * 0.5);
             fireBullet('player', _d, _b, 950, mil.gunDmg);
+            fxInit(); FXG.fire.add(_d.x, _d.y, _d.z, S.vel.x + _a.x * 30, S.vel.y + _a.y * 30, S.vel.z + _a.z * 30, 0.05, 0.9, 1.8, HOT0, HOT1, 0.9, 0, 0);   // lueur de bouche
             Snd.beep(140, 0.03, 0.02);
           }
         } else CB.gunCd = 0;
@@ -9659,7 +10034,7 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
         if (bk && !CB.bombKey && !S.onGround) dropBomb();
         CB.bombKey = bk;
         updateEnemies(dt);
-        if (!CB.active) return;
+        if (!armed()) return;
         updateBullets(dt); updateMissiles(dt); updateFlares(dt); updateBombs(dt); updateFx(dt);
         updateTargeting(dt);
         CB.incoming = CB.missiles.some(m => m.target === 'player');
@@ -9679,10 +10054,13 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
 
       // ════════════════════════ HUD de combat ════════════════════════
       function updatePanel() {
-        const L = curL();
-        setText('cbName', CB.custom ? L.name.toUpperCase() : `M${CB.level + 1} · ${L.name.toUpperCase()}`);
-        setText('cbTimer', fmtTime(Math.max(0, CB.timeLimit - CB.t)));
-        const items = CB.goals.map(g => `<li class="${g.done ? 'done' : ''}">${g.done ? '✔' : '◻'} ${esc(g.label)} (${g.total - g.left}/${g.total})</li>`);
+        const L = CB.active ? curL() : { rtb: false };
+        $('cbPanel').classList.toggle('free', !CB.active);
+        if (CB.free) { const help = getComputedStyle($('help')).display !== 'none'; $('cbPanel').style.display = help ? 'none' : 'block'; }   // H remet l'aide à la place
+        if (CB.free) { setText('cbName', 'ARMEMENT · VOL LIBRE'); setText('cbTimer', ''); }
+        else setText('cbName', CB.custom ? L.name.toUpperCase() : `M${CB.level + 1} · ${L.name.toUpperCase()}`);
+        if (CB.active) setText('cbTimer', fmtTime(Math.max(0, CB.timeLimit - CB.t)));
+        const items = !CB.active ? [] : CB.goals.map(g => `<li class="${g.done ? 'done' : ''}">${g.done ? '✔' : '◻'} ${esc(g.label)} (${g.total - g.left}/${g.total})</li>`);
         if (L.rtb) items.push(`<li class="${CB.rtb && CB.rtb.done ? 'done' : ''}">${CB.rtb ? '➜' : '◻'} Se poser à ${L.base} ou sur le PA</li>`);
         const html = items.join(''); if ($('cbObj').innerHTML !== html) $('cbObj').innerHTML = html;
         setText('cbHpV', Math.round(CB.hp) + ' %');
@@ -9717,9 +10095,9 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
       function drawOverlay() {
         const { g, W, H } = OV;
         g.clearRect(0, 0, W, H);
-        if (!CB.active && CB.dmgFlash <= 0) return;
+        if (!armed() && CB.dmgFlash <= 0) return;
         camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
-        if (CB.active && !S.crashed) {
+        if ((CB.active || (CB.free && !S.onGround && S.cam !== 3)) && !S.crashed) {   // en vol libre : viseur en l'air seulement, pas en caméra Cinéma
           _a.set(0, 0, 1).applyQuaternion(plane.quaternion);
           const pp = project(_b.copy(plane.position).addScaledVector(_a, 700));
           if (!pp.behind) {
@@ -9784,7 +10162,7 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
             if (!s.behind) { g.fillStyle = '#ff3b3b'; g.beginPath(); g.moveTo(s.x, s.y - 7); g.lineTo(s.x + 6, s.y + 5); g.lineTo(s.x - 6, s.y + 5); g.closePath(); g.fill(); }
           }
         }
-        const vign = Math.max(CB.dmgFlash, CB.active && CB.hp < 30 ? 0.25 + Math.sin(performance.now() / 180) * 0.1 : 0);
+        const vign = Math.max(CB.dmgFlash, armed() && CB.hp < 30 ? 0.25 + Math.sin(performance.now() / 180) * 0.1 : 0);
         if (vign > 0) {
           const gr = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.3, W / 2, H / 2, Math.max(W, H) * 0.7);
           gr.addColorStop(0, 'rgba(255,0,0,0)'); gr.addColorStop(1, `rgba(200,0,0,${Math.min(0.7, vign * 0.7)})`);
@@ -9853,7 +10231,7 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
       document.querySelector('.chips').insertAdjacentHTML('beforeend', '<span class="chip" id="cAb" style="display:none">PC</span>');
       document.querySelector('#help table').insertAdjacentHTML('beforeend',
         `<tr><td><kbd>J</kbd> · <kbd>Maj</kbd></td><td>Combat · Postcomb.</td></tr>
-   <tr><td><kbd>F</kbd> · <kbd>V</kbd> · <kbd>B</kbd></td><td>Canon · Missile · Leurres</td></tr>
+   <tr><td><kbd>F</kbd> · <kbd>V</kbd> · <kbd>B</kbd></td><td>Canon · Missile · Leurres (avions militaires)</td></tr>
    <tr><td><kbd>Tab</kbd></td><td>Cible suivante</td></tr>
    <tr><td><kbd>Espace</kbd> en vol</td><td>Bombe</td></tr>`);
 
@@ -9863,18 +10241,18 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
         if (tag === 'SELECT' || tag === 'INPUT' || tag === 'TEXTAREA') return;
         if (e.key === 'Tab') {
           e.preventDefault();
-          if (CB.active && !anyModal()) { CB.target = pickTarget(true); CB.lockT = 0; }
+          if (armed() && !anyModal()) { CB.target = pickTarget(true); CB.lockT = 0; }
           return;
         }
         if (e.repeat) return;
         const k = (e.key || '').toLowerCase();
         if (k === 'j') { if (window.SKYWAY_MISSIONS) SKYWAY_MISSIONS.toggle(); else if ($('cbModal').classList.contains('open')) closeAllModals(); else openCampaign(); return; }
-        if (!CB.active || anyModal() || S.paused) return;
+        if (!armed() || anyModal() || S.paused || RP.active) return;
         if (k === 'v') firePlayerMissile();
         else if (k === 'b') dropFlares();
       });
 
-      window.SKYWAY_COMBAT = { state: CB, startCustom, abort: () => { if (CB.active) { endCombat(); cleanup(); CB.custom = null; CB.failed = false; } }, openCampaign, button: tb, _test: { dropBomb, updateBombs, ccip, updateEnemies, isUnlocked, LEVELS } };
+      window.SKYWAY_COMBAT = { state: CB, armed, startCustom, abort: () => { if (CB.active) { endCombat(); cleanup(); CB.custom = null; CB.failed = false; } }, openCampaign, button: tb, _test: { dropBomb, updateBombs, ccip, updateEnemies, isUnlocked, LEVELS } };
 
       // Restaure un jet sélectionné lors d'une session précédente
       const savedAc = raw.settings && raw.settings.ac;
@@ -11187,7 +11565,8 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
 
   <!-- ═══════════ EXTENSION RADIO · tour de contrôle ↔ pilote (synthèse vocale, sous-titres, effets radio) ═══════════ -->
   <style>
-    #atcBox {
+    #atcBox,
+    #mvBox {
       right: 12px;
       bottom: 12px;
       width: 292px;
@@ -11196,7 +11575,8 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
       z-index: 22
     }
 
-    #atcBox.open {
+    #atcBox.open,
+    #mvBox.open {
       display: block
     }
 
@@ -11209,13 +11589,15 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
       font-size: 13px
     }
 
-    #atcBtns {
+    #atcBtns,
+    #mvBtns {
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 6px
     }
 
-    #atcBtns button {
+    #atcBtns button,
+    #mvBtns button {
       padding: 9px 6px;
       border-radius: 8px;
       border: 1px solid var(--line2);
@@ -11225,12 +11607,14 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
       cursor: pointer
     }
 
-    #atcBtns button:hover:not(:disabled) {
+    #atcBtns button:hover:not(:disabled),
+    #mvBtns button:hover:not(:disabled) {
       border-color: var(--cyan);
       color: var(--cyan)
     }
 
-    #atcBtns button:disabled {
+    #atcBtns button:disabled,
+    #mvBtns button:disabled {
       opacity: .35;
       cursor: default
     }
@@ -11280,7 +11664,8 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
       color: #e6ddc4
     }
 
-    body.touch #atcBox {
+    body.touch #atcBox,
+    body.touch #mvBox {
       right: auto;
       left: 50%;
       transform: translateX(-50%);
@@ -11292,6 +11677,7 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
     }
 
     body.touch #atcBox,
+    body.touch #mvBox,
     body.touch #atcLog {
       zoom: var(--hud, 1)
     }
@@ -11302,6 +11688,10 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
     <div id="atcBtns"></div>
   </div>
   <div id="atcLog" class="glass"></div>
+  <div id="mvBox" class="glass">
+    <div class="phead"><span class="lbl">Voltige</span><button class="x" id="mvX">✕</button></div>
+    <div id="mvBtns"></div>
+  </div>
   <script>
     'use strict';
     (() => {
@@ -11941,7 +12331,18 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
         sprT -= dt;
         if (dt > 0 && sprT <= 0 && !S.crashed) {
           sprT = 0.022;
-          const wet = ENV.wet && S.onGround && v > 14, low = fly && S.agl < 14 && v > 70 && terrainHeight(plane.position.x, plane.position.z) < SEA - 1;
+          if (S.water && S.onGround && Math.abs(S.roll) > 1.5) {                                      // sillage, gerbes au déjaugeage
+            fxInit(); const u = Math.abs(S.roll) / AC.vr, k = clamp(1.6 * u * Math.exp(1 - u / 0.45) + 0.25 * u, 0.12, 1.5), fl = !!L.float; _f.copy(S.vel);
+            _r.set(1, 0, 0).applyQuaternion(plane.quaternion);
+            for (const s of [-1, 1]) for (let j = 0; j < (k > 0.6 ? 5 : 3); j++) {
+              const o = rnd(2, 5) * k * s, x = s * (fl ? 1.6 : L.r * 1.05);
+              _t.set(x, 0, rnd(-0.12, 0.14) * L.len).applyQuaternion(plane.quaternion).add(plane.position); _t.y = S.groundY + 0.15;
+              FXG.smoke.add(_t.x, _t.y, _t.z, _f.x * 0.45 + _r.x * o, rnd(1, 4.5) * k, _f.z * 0.45 + _r.z * o, rnd(0.5, 1.2), 0.35, 1.3 + 2.2 * k, SPRAY0, SPRAY1, 0.25 + 0.35 * clamp(k, 0, 1), 1.4, 0, 6);
+            }
+            _t.set(rnd(-1, 1) * (fl ? 1.6 : L.r), 0, -L.len * 0.42).applyQuaternion(plane.quaternion).add(plane.position); _t.y = S.groundY + 0.1;
+            FXG.smoke.add(_t.x, _t.y, _t.z, _f.x * 0.08, 0.1, _f.z * 0.08, rnd(1.8, 3.2), 0.8, 4, SPRAY0, SPRAY1, 0.16, 0.6, 0);
+          }
+          const wet = ENV.wet && S.onGround && !S.water && v > 14, low = fly && S.agl < 14 && v > 70 && terrainHeight(plane.position.x, plane.position.z) < SEA - 1;
           if (wet || low) {
             fxInit(); _f.copy(S.vel);
             for (const s of [-1, 1]) {
@@ -11956,6 +12357,14 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
       onTouchdown = function (vs, lat) {                                                              // fumée des pneus au toucher
         _onTouchdown(vs, lat); fxInit();
         const k = clamp(Math.abs(vs) / 2.5, 0.35, 1.3);
+        if (S.water) {                                                                                // amerrissage : gerbe de part et d'autre
+          _r.set(1, 0, 0).applyQuaternion(plane.quaternion);
+          for (const s of [-1, 1]) for (let i = 0; i < 34; i++) {
+            const o = s * rnd(2, 9) * k; _t.set(s * rnd(0.8, 1.7), 0, rnd(-0.35, 0.25) * AC.look.len).applyQuaternion(plane.quaternion).add(plane.position);
+            FXG.smoke.add(_t.x, S.groundY + 0.2, _t.z, S.vel.x * rnd(0.3, 0.7) + _r.x * o, rnd(2, 8) * k, S.vel.z * rnd(0.3, 0.7) + _r.z * o, rnd(0.7, 1.8), 0.5, rnd(3, 6), SPRAY0, SPRAY1, 0.5, 1, 0, 9);
+          }
+          return;
+        }
         for (const s of [-1, 1]) for (let i = 0; i < 16; i++) {
           _t.set(s * 1.7, -1.4, -0.6 - i * 0.25).applyQuaternion(plane.quaternion).add(plane.position);
           FXG.smoke.add(_t.x, _t.y, _t.z, S.vel.x * rnd(0.2, 0.6) + rnd(-1, 1), rnd(0.4, 1.8), S.vel.z * rnd(0.2, 0.6) + rnd(-1, 1), rnd(0.8, 1.9), 0.5, 4.5 * k, ENV.wet ? SPRAY0 : RUB0, ENV.wet ? SPRAY1 : RUB1, 0.42 * k, 1.8, 0.5);

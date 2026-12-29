@@ -1,7 +1,7 @@
 {
   "name": "SKYWAY · Simulateur de vol 3D",
   "short_name": "SKYWAY",
-  "description": "Simulateur de vol 3D gratuit : 9 avions, 7 cartes avec villes et relief, école de pilotage, missions et multijoueur.",
+  "description": "Simulateur de vol 3D gratuit : 19 avions, 7 cartes avec villes et relief, école de pilotage, missions et multijoueur.",
   "lang": "fr",
   "start_url": "./",
   "scope": "./",
