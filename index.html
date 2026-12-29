@@ -558,7 +558,14 @@
       left: 12px;
       padding: 10px 14px;
       font-size: 13px;
-      width: 280px
+      width: 280px;
+      max-height: calc(100vh - 96px);
+      overflow-y: auto
+    }
+
+    #help {
+      scrollbar-width: thin;
+      scrollbar-color: rgba(255, 255, 255, .25) transparent
     }
 
     #help table {
@@ -2591,8 +2598,8 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
           { w: 300, pts: [[5200, -400], [3800, -2600]] },
         ],
         heads: [[-2600, 1500], [400, 6000], [-1800, -4200]],
-        cities: [{ name: 'Bergvik', kind: 'town', x: -2750, z: 2150, r: 480, y: 4, fill: true }, { name: 'Nordvik', kind: 'village', x: 950, z: 6200, r: 320, y: 4, fill: true },
-          { name: 'Sørby', kind: 'village', x: -2100, z: -3500, r: 300, y: 4, fill: true }, { name: 'Fjellby', kind: 'village', x: -4100, z: 300, r: 300 },
+        cities: [{ name: 'Bergvik', kind: 'town', x: -2750, z: 2150, r: 480, y: 3, fill: true }, { name: 'Nordvik', kind: 'village', x: 950, z: 6200, r: 320, y: 3, fill: true },
+          { name: 'Sørby', kind: 'village', x: -2100, z: -3500, r: 300, y: 3, fill: true }, { name: 'Fjellby', kind: 'village', x: -4100, z: 300, r: 300 },
           { name: 'Havn', kind: 'town', x: 5600, z: -2300, r: 420, y: 4, fill: true }],
         relief(x, z, N) {
           let h = 560 + Math.pow(N.ridge(x / 3000, z / 3000, 5), 1.5) * 950 + N.fbm(x / 800, z / 800, 3) * 50;
@@ -3147,18 +3154,74 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
     // ce sont des objets simples {x, y, z} (UniformsUtils.clone copierait un Vector3), donc changer l'heure ne recompile rien.
     // envP : x, y = cosinus du bord extérieur / intérieur du disque, z = nuit (0…1), w = sol mouillé (0…1)
     const ENVU = {
-      envSun: { value: { x: 0, y: 1, z: 0 } }, envSunCol: { value: { x: 1, y: 0.86, z: 0.66 } }, envDisc: { value: { x: 28, y: 26.6, z: 24 } }, envTop: { value: { x: 0.03, y: 0.14, z: 0.5 } },
-      envP: { value: { x: 0.99988, y: 0.99996, z: 0, w: 0 } }, envFog: { value: 1 }
+      envSun: { value: { x: 0, y: 1, z: 0 } }, envSunCol: { value: { x: 1, y: 0.86, z: 0.66 } }, envDisc: { value: { x: 28, y: 26.6, z: 24 } }, skyLut: { value: null },
+      envP: { value: { x: 0.99988, y: 0.99996, z: 0, w: 0 } }, envFog: { value: { x: 1, y: 1 } }      // x densité de brume, y éclair (objet : partagé par référence, un nombre serait recopié à la création du matériau)
     };
-    const ENVU_GLSL = 'uniform vec3 envSun; uniform vec3 envSunCol; uniform vec3 envDisc; uniform vec3 envTop; uniform vec4 envP; uniform float envFog;';
+    // ── Diffusion atmosphérique (Rayleigh, Mie, ozone) ──
+    // bakeSky() calcule sur le processeur, à chaque changement d'heure, de ciel ou de carte, la lumière diffusée par l'air vers la caméra : le long
+    // de chaque rayon, transmission soleil → point → œil dans une atmosphère sphérique, diffusion simple + terme isotrope pour les diffusions
+    // multiples. skyLut (32 × 64, demi-flottants) : u = azimut par rapport au soleil, v = racine de la hauteur ; moitié basse : air (phase de Rayleigh
+    // comprise), moitié haute : Mie sans sa phase, appliquée par pixel. Le ciel, le brouillard, les nuages et les reflets lisent tous atmo().
+    const SKY_W = 32, SKY_H = 32, SKY_DATA = new Uint16Array(SKY_W * SKY_H * 2 * 4);
+    ENVU.skyLut.value = (() => {
+      const t = new THREE.DataTexture(SKY_DATA, SKY_W, SKY_H * 2, THREE.RGBAFormat, THREE.HalfFloatType);
+      t.magFilter = t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; t.clone = () => t;      // r128 clone les textures des uniforms : une seule ici
+      return t;
+    })();
+    const ATMO_GLSL = `
+      vec3 atmo(vec3 d) {
+        vec2 a = d.xz / max(length(d.xz), 1e-4), b = envSun.xz / max(length(envSun.xz), 1e-4);
+        vec2 p = vec2((dot(a, b) * 15.5 + 16.0) / 32.0, (sqrt(clamp(d.y, 0.0, 1.0)) * 31.0 + 0.5) / 64.0);
+        float k = 1.49 - 1.4 * clamp(dot(d, envSun), -1.0, 1.0);                      // Henyey-Greenstein, g = 0,7
+        return (texture2D(skyLut, p).rgb + texture2D(skyLut, p + vec2(0.0, 0.5)).rgb * 0.51 / (k * sqrt(k))) * envFog.y;
+      }`;
+    function bakeSky(el, old, aur, grey, keep) {
+      const RE = 6360e3, RT = 6420e3, bR = [5.8e-6, 13.5e-6, 33.1e-6], bM = 5e-6, bO = [0.65e-6, 1.88e-6, 0.085e-6], sx = Math.cos(el), sy = Math.sin(el);
+      const lum = c => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2], N = SKY_W * SKY_H, A = [], M = [], G = [];
+      const exit = (x, y, z, dx, dy, dz, R) => { const b = x * dx + y * dy + z * dz, c = x * x + y * y + z * z - R * R, D = b * b - c; return D < 0 ? -1 : -b + Math.sqrt(D); };
+      const dens = h => [Math.exp(-h / 8000), Math.exp(-h / 1200), Math.max(0, 1 - Math.abs(h - 25000) / 15000)];
+      // Épaisseurs optiques vers le soleil, tabulées (altitude, cosinus du zénith)
+      const TH = 24, TM = 48, tab = new Float32Array(TH * TM * 3);
+      for (let i = 0; i < TH; i++) for (let j = 0; j < TM; j++) {
+        const h = 60000 * (i / (TH - 1)) ** 2, mu = -0.2 + 1.2 * (j / (TM - 1)) ** 2, r0 = RE + h, sn = Math.sqrt(1 - mu * mu), D = exit(0, r0, 0, sn, mu, 0, RT), n = 20, o = (i * TM + j) * 3;
+        for (let k = 0; k < n; k++) { const a = D * (k / n) ** 2, b = D * ((k + 1) / n) ** 2, t = (a + b) / 2, d = dens(Math.max(0, Math.hypot(sn * t, r0 + mu * t) - RE)); for (let q = 0; q < 3; q++) tab[o + q] += d[q] * (b - a); }
+      }
+      const sun = (h, mu) => { const u = Math.sqrt(clamp(h / 60000, 0, 1)) * (TH - 1), v = Math.sqrt(clamp((mu + 0.2) / 1.2, 0, 1)) * (TM - 1), i = Math.min(TH - 2, u | 0), j = Math.min(TM - 2, v | 0), a = u - i, b = v - j, o = [0, 0, 0];
+        for (let q = 0; q < 3; q++) { const g = (I, J) => tab[(I * TM + J) * 3 + q]; o[q] = (g(i, j) * (1 - b) + g(i, j + 1) * b) * (1 - a) + (g(i + 1, j) * (1 - b) + g(i + 1, j + 1) * b) * a; } return o; };
+      for (let j = 0; j < SKY_H; j++) for (let i = 0; i < SKY_W; i++) {
+        const dy = Math.max(0.002, (j / (SKY_H - 1)) ** 2), ch = Math.sqrt(1 - dy * dy), ca = i / (SKY_W - 1) * 2 - 1, dx = ch * ca, dz = ch * Math.sqrt(1 - ca * ca), y0 = RE + 200, D = exit(0, y0, 0, dx, dy, dz, RT);
+        const R = [0, 0, 0], I = [0, 0, 0], m = [0, 0, 0], tv = [0, 0, 0], n = 24, mu = dx * sx + dy * sy;
+        for (let k = 0; k < n; k++) {
+          const a = D * (k / n) ** 2, b = D * ((k + 1) / n) ** 2, ds = b - a, t = (a + b) / 2, x = dx * t, y = y0 + dy * t, z = dz * t, r = Math.hypot(x, y, z), h = Math.max(0, r - RE), d = dens(h), ms = (x * sx + y * sy) / r;
+          for (let q = 0; q < 3; q++) tv[q] += d[q] * ds * 0.5;
+          const ho = -Math.sqrt(Math.max(0, 1 - (RE / r) ** 2)), lit = smoothstep(ho - 0.01, ho + 0.01, ms), ts = sun(h, ms);                    // ombre de la Terre au crépuscule
+          for (let c = 0; c < 3; c++) {
+            const od = (T, s) => bR[c] * T[0] + bM * 1.1 * T[1] + bO[c] * T[2], v = Math.exp(-od(tv)), e = od(ts), l = v * Math.exp(-e) * lit;
+            R[c] += l * bR[c] * d[0] * ds; m[c] += l * bM * d[1] * ds; I[c] += v * Math.exp(-e * 0.3) * smoothstep(ho - 0.1, ho + 0.1, ms) * (bR[c] * d[0] + bM * d[1]) * ds;
+          }
+          for (let q = 0; q < 3; q++) tv[q] += d[q] * ds * 0.5;
+        }
+        A.push(R.map((v, c) => v * 0.75 * (1 + mu * mu) + I[c] * 0.45)); M.push(m); G.push(old(dy));
+      }
+      // Calage : luminance moyenne de l'heure choisie ; une part de la palette de la carte est gardée (brume chaude du désert, bleutée des fjords)
+      let sa = 0, so = 0; for (let k = 0; k < N; k++) { const w = Math.sqrt(k / N | 0) + 1; sa += lum(A[k]) * w; so += lum(G[k]) * w; }
+      const ks = so / sa, iS = (SKY_W - 1) + Math.round(Math.sqrt(sy) * (SKY_H - 1)) * SKY_W, km = 0.9 * lum(aur) / Math.max(1e-6, lum(M[iS]) * 18.9), hf = THREE.DataUtils.toHalfFloat, one = hf(1), H = [0, 0, 0], Z = [0, 0, 0];
+      for (let k = 0; k < N; k++) {
+        const g = G[k], a = A[k].map(v => v * ks), lg = lum(g), la0 = lum(a), la = lg * Math.pow(la0 / lg, 0.6), m = M[k].map(v => v * km), lm = lum(m);      // contraste horizon / zénith adouci
+        for (let c = 0; c < 3; c++) {
+          const v = lerp(lerp(a[c] * la / la0, g[c] * la / lg, keep), g[c], grey), w = lerp(m[c], aur[c] * lm / Math.max(1e-5, lum(aur)), 0.5);
+          SKY_DATA[k * 4 + c] = hf(v); SKY_DATA[(N + k) * 4 + c] = hf(w * (1 - grey));
+          if (k < SKY_W * 4) H[c] += v / (SKY_W * 4); if (k >= N - SKY_W) Z[c] += v / SKY_W;
+        }
+        SKY_DATA[k * 4 + 3] = SKY_DATA[(N + k) * 4 + 3] = one;
+      }
+      ENVU.skyLut.value.needsUpdate = true; return [H, Z];
+    }
+    const ENVU_GLSL = 'uniform vec3 envSun; uniform vec3 envSunCol; uniform vec3 envDisc; uniform sampler2D skyLut; uniform vec4 envP; uniform vec2 envFog;' + ATMO_GLSL;
     const SKY_GLSL = () => `
       uniform vec3 skyTop; uniform vec3 skyHz; ${ENVU_GLSL}
       vec3 skyColor(vec3 d) {
-        float h = d.y, g = max(dot(d, envSun), 0.0);
-        vec3 c = h > 0.0 ? mix(skyHz, skyTop, pow(h, 0.42)) : skyHz * (1.0 - 0.12 * clamp(-h * 4.0, 0.0, 1.0));
-        c += envSunCol * ((pow(g, 6.0) + pow(g, 2.0) * 0.3 * exp(-abs(h) * 5.0)) * 0.35 + pow(g, 64.0) * 0.55);                  // auréole (même terme que le brouillard)
-        c += envDisc * smoothstep(envP.x, envP.y, g);                                 // disque du soleil ou de la lune
-        return c;
+        return atmo(d) * (1.0 - 0.12 * clamp(-d.y * 4.0, 0.0, 1.0)) + envDisc * smoothstep(envP.x, envP.y, max(dot(d, envSun), 0.0));       // air + disque du soleil ou de la lune
       }`;
     function setupAtmosphere() {
       const C = THREE.ShaderChunk;
@@ -3177,11 +3240,10 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
         float fK = ${(1 / ATMO.scale).toFixed(6)}, fDy = vFogOff.y * fK;
         float fT = abs(fDy) > 0.0001 ? (1.0 - exp(-fDy)) / fDy : 1.0;
         float fCy = -dot(viewMatrix[1].xyz, viewMatrix[3].xyz);                      // altitude de la caméra (r128 n'envoie pas cameraPosition aux matériaux Lambert / Basic)
-        float fTau = envFog * (${ATMO.density.toFixed(3)} / fogFar) * exp(-max(fCy, 0.0) * fK) * fDist * fT;
-        float fogFactor = max(1.0 - exp(-fTau), smoothstep(fogNear, fogFar, fogDepth));
-        float fSun = max(dot(vFogOff / max(fDist, 0.001), envSun), 0.0);
-        // les sommets lointains se fondent dans la teinte du ciel à leur hauteur, pas dans le blanc de l'horizon
-        vec3 fogC = mix(fogColor, envTop, 0.94 * pow(max(vFogOff.y / max(fDist, 0.001), 0.0), 0.42)) + envSunCol * (pow(fSun, 6.0) + fSun * fSun * 0.3) * 0.35;
+        float fTau = envFog.x * (${ATMO.density.toFixed(3)} / fogFar) * exp(-max(fCy, 0.0) * fK) * fDist * fT;
+        // L'air diffuse plus le bleu que le rouge : les lointains bleuissent (neutre sous la pluie, dont les gouttes diffusent tout également)
+        vec3 fogFactor = max(1.0 - exp(-fTau * mix(vec3(0.80, 0.97, 1.28), vec3(1.0), envP.w)), vec3(smoothstep(fogNear, fogFar, fogDepth)));
+        vec3 fogC = atmo(vFogOff / max(fDist, 0.001));                                  // exactement la couleur du ciel dans cette direction
         gl_FragColor.rgb = mix(gl_FragColor.rgb, fogC, fogFactor);
       #endif`;
     }
@@ -3243,14 +3305,15 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
       const lum = c => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b, dark = ENVS.sky === 'orage' ? 0.32 : 0.6;
       const g = new THREE.Color(0.92, 0.98, 1.08).multiplyScalar(lum(hz) * dark);                            // couvert : gris bleuté uniforme
       hz.lerp(g, W.grey); top.lerp(g.clone().multiplyScalar(0.62), W.grey);
+      const s = 1 - W.grey, hs = [hz.r, hz.g, hz.b], ts = [top.r, top.g, top.b];
+      const [aH, aZ] = bakeSky(el, h => { const k = Math.pow(h, 0.42); return hs.map((v, i) => v + (ts[i] - v) * k); }, T.aur, W.grey, ENVS.time === 'nuit' ? 0.85 : 0.42);
+      hz.setRGB(...aH); top.setRGB(...aZ);                                               // ambiance, nuages, pluie : teintes du ciel calculé
       U.skyHz.value.copy(hz); U.skyTop.value.copy(top);
       scene.fog.color.copy(hz); scene.background.copy(hz);
-      const s = 1 - W.grey;
       Object.assign(ENVU.envSunCol.value, { x: T.aur[0] * s, y: T.aur[1] * s, z: T.aur[2] * s });
-      Object.assign(ENVU.envTop.value, { x: top.r, y: top.g, z: top.b });
       Object.assign(ENVU.envDisc.value, { x: T.disc[0] * s * s, y: T.disc[1] * s * s, z: T.disc[2] * s * s });
       Object.assign(ENVU.envP.value, T.night === 1 ? { x: 0.99985, y: 0.99989 } : { x: 0.99988, y: 0.99996 }, { z: Math.max(T.night, W.grey * 0.45), w: W.wet });
-      ENVU.envFog.value = W.fog;
+      ENVU.envFog.value.x = W.fog;
       ENV.night = ENVU.envP.value.z; ENV.wet = W.wet; ENV.rain = W.rain; ENV.ex = T.ex * (W.grey > 0.5 ? 1.15 : 1);
       ENV.sunI = T.i * W.sun; ENV.hemiI = T.hi * (1 + W.grey * 0.5);
       sunLight.color.setHex(T.sun); sunLight.intensity = ENV.sunI;
@@ -3773,8 +3836,8 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
       const hq = GFX.id !== 'low', R = mulberry32(kind.length * 977), W = 0xffffff, parts = [];
       const trunk = (r0, r1, h) => vegPart(new THREE.CylinderGeometry(r0, r1, h, hq ? 6 : 4, 1, true).translate(0, h / 2, 0), trunkCol, true);
       const lumpy = (r, x, y, z) => {
-        const g = new THREE.IcosahedronGeometry(r, 0), p = g.attributes.position;
-        for (let i = 0; i < p.count; i++) { const k = 1 + (R() - 0.5) * 0.28; p.setXYZ(i, p.getX(i) * k, p.getY(i) * k * 0.9, p.getZ(i) * k); }
+        const g = new THREE.IcosahedronGeometry(r, 0), p = g.attributes.position, seen = {};      // sommets non partagés : même bosse pour une même position, sinon le houppier se fend
+        for (let i = 0; i < p.count; i++) { const q = [p.getX(i), p.getY(i), p.getZ(i)].map(v => (v + 9).toFixed(3)).join(), k = seen[q] || (seen[q] = 1 + (R() - 0.5) * 0.28); p.setXYZ(i, p.getX(i) * k, p.getY(i) * k * 0.9, p.getZ(i) * k); }
         return g.translate(x, y, z);
       };
       if (kind === 'conifer') {
@@ -4592,7 +4655,7 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
         const rp = [], ru = [];
         for (const e of [-1, 1]) {
           const z0 = e * (L / 2 - 40), z1 = e * (L / 2 - 300), w = W * 0.33;
-          for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 0], [1, 1], [0, 1]]) { rp.push(-w + a * 2 * w, 0.12, z0 + (z1 - z0) * b); ru.push(a, b * 3); }
+          for (const [a, b] of e > 0 ? [[0, 0], [1, 0], [0, 1], [1, 0], [1, 1], [0, 1]] : [[0, 0], [0, 1], [1, 0], [1, 0], [0, 1], [1, 1]]) { rp.push(-w + a * 2 * w, 0.12, z0 + (z1 - z0) * b); ru.push(a, b * 3); }
         }
         const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.Float32BufferAttribute(rp, 3)); rg.setAttribute('uv', new THREE.Float32BufferAttribute(ru, 2));
         const rn = new Float32Array(rp.length); for (let i = 1; i < rn.length; i += 3) rn[i] = 1; rg.setAttribute('normal', new THREE.BufferAttribute(rn, 3));
@@ -4749,6 +4812,8 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
       for (let i = 0; i < ix.count; i += 3) { const b = ix.getX(i + 1); ix.setX(i + 1, ix.getX(i + 2)); ix.setX(i + 2, b); }
       ix.needsUpdate = true; return g;
     }
+    // Surface vue de l'intérieur : faces ET normales retournées (sinon elle est éclairée à l'envers)
+    function inward(g) { const n = g.attributes.normal.array; for (let i = 0; i < n.length; i++) n[i] = -n[i]; return flipWinding(g); }
     // Faces vers l'extérieur : volume signé positif (surface fermée)
     function orientOut(g) {
       const p = g.attributes.position, ix = g.index, A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(); let v = 0;
@@ -4855,11 +4920,11 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
       const loop = [], F = i => f0 + (f1 - f0) * (1 - Math.cos(i / n * Math.PI)) / 2;
       for (let i = n; i >= 0; i--) loop.push([F(i), -1]);
       for (let i = f0 > 0 ? 0 : 1; i <= n; i++) loop.push([F(i), 1]);
-      const L = loop.length, pos = [], uv = [], idx = [], P = new THREE.Vector3();
+      const L = loop.length, pos = [], uv = [], idx = [], P = new THREE.Vector3(), flat = st.every(s => s.u === st[0].u);   // u constant (pylônes, mâts) : u = longueur, sinon la texture s'étire
       for (const s of st) for (const [f, sd] of loop) {
         const y = (camber * 4 * f * (1 - f) + sd * nacaT(f) * s.t) * s.c;
         P.copy(s.p).addScaledVector(s.cd || NZ, f * s.c).addScaledVector(s.td || AY, y);
-        pos.push(P.x, P.y, P.z); uv.push(s.u, 0.5 + sd * f * 0.5);
+        pos.push(P.x, P.y, P.z); uv.push(flat ? s.u + s.p.distanceTo(st[0].p) * 0.5 : s.u, 0.5 + sd * f * 0.5);
       }
       for (let j = 0; j < st.length - 1; j++) for (let k = 0; k < L; k++) {
         const a = j * L + k, b = j * L + (k + 1) % L; idx.push(a, b, a + L, b, b + L, a + L);
@@ -4925,8 +4990,8 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
     // et une cloison derrière les sièges (disque tourné vers l'avant, invisible de l'arrière).
     function cockpitShell(K, A, sec, ex, z0, z1, bands, roof, floorY) {
       const part = (za, zb) => { const s = sec.filter(q => q[0] > za && q[0] < zb); return [secAt(sec, za), ...s, secAt(sec, zb)].map(q => [q[0], q[1] * 0.96, q[2] * 0.96, q[3]]); };
-      for (const [a0, a1] of bands) K.add(flipWinding(loftGeo(part(z0, z1), 24, ex, a0, a1, false)), A.seat);
-      if (roof) K.add(flipWinding(loftGeo(part(roof[0], roof[1]), 16, ex, 0.3, 0.7, false)), A.seat);
+      for (const [a0, a1] of bands) K.add(inward(loftGeo(part(z0, z1), 24, ex, a0, a1, false)), A.seat);
+      if (roof) K.add(inward(loftGeo(part(roof[0], roof[1]), 16, ex, 0.3, 0.7, false)), A.seat);
       const q = secAt(sec, z0); K.add(new THREE.CircleGeometry(1, 24), A.seat, 0, q[3], z0, 0, 0, 0, q[1] * 0.95, q[2] * 0.95, 1);
       if (floorY === undefined) return;
       // plancher : cache l'emplanture de l'aile qui traverse le fuselage sous la verrière ; largeur = section la plus étroite à cette hauteur
@@ -5117,7 +5182,10 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
             float pr = clamp((z - b / nb) * 0.16, 0.0012, 0.012), s = 0.0;
             for (int i = 0; i < 12; i++) { float t = ph + float(i) * 2.399963, r = sqrt((float(i) + 0.5) / 12.0) * pr; s += step(z, textureLod(acSh, q.xy + vec2(cos(t), sin(t)) * r, 0.0).r); }
             return s / 12.0;
-          }\n` + sh.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+          }\n` + sh.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+          #ifdef USE_NORMALMAP
+          { vec3 aX = dFdx(normal), aY = dFdy(normal); roughnessFactor = sqrt(roughnessFactor * roughnessFactor + min(0.5 * (dot(aX, aX) + dot(aY, aY)), 0.2)); }      // rivets plus petits qu'un pixel : reflet élargi au lieu de scintiller
+          #endif`).replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
           {
             vec3 aN = normalize((vec4(normal, 0.0) * viewMatrix).xyz), aD = normalize(vFogOff);
             float aS = acShadow(cameraPosition + vFogOff, aN), aF = 1.0 - clamp(dot(normal, geometry.viewDir), 0.0, 1.0);
@@ -5144,8 +5212,9 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
     // Toiles couleur + relief peintes ensemble (GFX.tex fois plus fines aux niveaux Élevé / Ultra)
     // Le relief b (0,5 = plat) devient une carte de normales ; l'usure (bruit, joints, rivets) donne rugosité, métal et occlusion :
     // panneaux mats ou satinés, peinture écaillée jusqu'au métal poli autour des rivets et des joints. mil : usure plus marquée.
-    let WEAR = null;
-    function skinTex(w, h, paint, mil = false, k = GFX.tex) {
+    let WEAR = null, SKIN_K = 1;                                    // SKIN_K : finesse des livrées (1,5 pour les grands avions, niveaux Élevé et Ultra)
+    const skinScale = L => { airMats(); SKIN_K = GFX.tex > 1 && (L.len > 18 || L.span > 18) ? 1.5 : 1; };
+    function skinTex(w, h, paint, mil = false, k = GFX.tex * SKIN_K) {
       const mk = () => { const c = document.createElement('canvas'); c.width = w * k; c.height = h * k; const g = c.getContext('2d'); g.scale(k, k); return g; };
       const g = mk(), b = mk();
       b.fillStyle = '#808080'; b.fillRect(0, 0, w, h);
@@ -5549,7 +5618,7 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
       g.userData.parts = P; return g;
     }
     function createPlane(ac) {
-      if (!PLANE_TPL.has(ac.look)) PLANE_TPL.set(ac.look, buildCivil(ac));
+      if (!PLANE_TPL.has(ac.look)) { skinScale(ac.look); try { PLANE_TPL.set(ac.look, buildCivil(ac)); } finally { SKIN_K = 1; } }
       return instancePlane(PLANE_TPL.get(ac.look));
     }
     function applyAircraftCamera() {
@@ -6509,21 +6578,25 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
     class FxPool {
       constructor(max, additive) {
         this.max = max; this.n = 0; this.d = new Float32Array(max * FXS);
-        this.pos = new Float32Array(max * 3); this.size = new Float32Array(max); this.col = new Float32Array(max * 4); this.sd = new Float32Array(max * 2);
+        this.pos = new Float32Array(max * 3); this.size = new Float32Array(max); this.col = new Float32Array(max * 4); this.sd = new Float32Array(max * 2); this.key = new Uint8Array(max); this.bin = new Uint32Array(258);
         const g = this.geo = new THREE.BufferGeometry();
         this.aPos = new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage); this.aSize = new THREE.BufferAttribute(this.size, 1).setUsage(THREE.DynamicDrawUsage); this.aCol = new THREE.BufferAttribute(this.col, 4).setUsage(THREE.DynamicDrawUsage);
         g.setAttribute('position', this.aPos); g.setAttribute('aSize', this.aSize); g.setAttribute('aCol', this.aCol); g.setDrawRange(0, 0);
         this.aSd = new THREE.BufferAttribute(this.sd, 2).setUsage(THREE.DynamicDrawUsage); g.setAttribute('aSd', this.aSd);      // tirage propre à la particule, âge
         this.mat = new THREE.ShaderMaterial({
-          uniforms: { map: { value: FXG.tex }, uScale: { value: 500 }, uHdr: FXU.hdr, uLight: FXU.light, uFire: { value: additive ? 1 : 0 }, nTex: { value: TEX.waterN }, envSun: ENVU.envSun }, transparent: true, depthWrite: false, fog: false,
+          uniforms: { map: { value: FXG.tex }, uScale: { value: 500 }, uHdr: FXU.hdr, uLight: FXU.light, uFire: { value: additive ? 1 : 0 }, nTex: { value: TEX.waterN }, envSun: ENVU.envSun, acPrev: ACU.acPrev, acPOn: ACU.acPOn, uRes: FXG.res, cwTex: CW.cwTex, cwOff: CW.cwOff, cwP: CW.cwP }, transparent: true, depthWrite: false, fog: false,
           blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
-          vertexShader: 'attribute float aSize; attribute vec4 aCol; attribute vec2 aSd; uniform float uScale; uniform vec3 envSun; varying vec4 vC; varying vec3 vR; varying vec3 vL;\nvoid main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv; gl_PointSize = clamp(aSize * uScale / max(0.2, -mv.z), 1.0, 700.0); vC = aCol; vC.a *= smoothstep(0.4, 3.0, -mv.z); float a = aSd.x * 6.283 + aSd.y * (aSd.x - 0.5) * 2.5; vR = vec3(cos(a), sin(a), aSd.y); vL = vec3(aSd.x, (viewMatrix * vec4(envSun, 0.0)).xy); }',
-          fragmentShader: `uniform sampler2D map, nTex; uniform float uHdr, uFire; uniform vec3 uLight; varying vec4 vC; varying vec3 vR; varying vec3 vL;
+          vertexShader: CW_GLSL + `float cloudT(vec3 w) {                     // part de la particule visible à travers les nuages volumétriques qui la précèdent
+              vec3 d = w - cameraPosition; float y = abs(d.y) < 0.01 ? 0.01 : d.y, p = (cwP.x - cameraPosition.y) / y, q = (cwP.y - cameraPosition.y) / y, a = clamp(min(p, q), 0.0, 1.0), b = clamp(max(p, q), 0.0, 1.0);
+              if (cwP.w < 0.5 || b <= a) return 1.0; float c = 0.0; for (int i = 0; i < 4; i++) c += cwCov((cameraPosition + d * mix(a, b, (float(i) + 0.5) / 4.0)).xz);
+              return exp(-c * 0.25 * (b - a) * length(d) * 0.006); }\n` + 'attribute float aSize; attribute vec4 aCol; attribute vec2 aSd; uniform float uScale; uniform vec3 envSun; varying vec4 vC; varying vec3 vR; varying vec3 vL; varying vec2 vS;\nvoid main() { vS = vec2(0.0); vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv; gl_PointSize = clamp(aSize * uScale / max(0.2, -mv.z), 1.0, 700.0); vC = aCol; vC.a *= smoothstep(0.4, 3.0, -mv.z) * cloudT(position); vS = vec2(-mv.z, 1.0 / max(0.15, aSize * 0.35)); float a = aSd.x * 6.283 + aSd.y * (aSd.x - 0.5) * 2.5; vR = vec3(cos(a), sin(a), aSd.y); vL = vec3(aSd.x, (viewMatrix * vec4(envSun, 0.0)).xy); }',
+          fragmentShader: `uniform sampler2D map, nTex; uniform float uHdr, uFire; uniform vec3 uLight; uniform sampler2D acPrev; uniform float acPOn; uniform vec2 uRes; varying vec4 vC; varying vec3 vR; varying vec3 vL; varying vec2 vS;
             void main() {                                                                                    // volute : sprite tourné, bords rongés par le bruit avec l'âge
               vec2 q = gl_PointCoord - 0.5, p = vec2(q.x * vR.x - q.y * vR.y, q.x * vR.y + q.y * vR.x);
               float n = texture2D(nTex, p * 0.42 + vL.x * vec2(7.3, 3.1)).b * 0.6 + texture2D(nTex, p * 1.1 + vL.x * vec2(1.7, 9.4) + vR.z * 0.12).b * 0.4;
               float a = texture2D(map, p + 0.5).a, er = smoothstep(0.12 + vR.z * 0.3, 0.5 + vR.z * 0.3, a * 0.75 + (n - 0.38) * 1.1);
               a *= mix(1.0, er, 0.9) * vC.a; if (a < 0.004) discard;
+              if (acPOn > 0.5) a *= clamp((texture2D(acPrev, gl_FragCoord.xy / uRes).a - vS.x) * vS.y, 0.0, 1.0);      // fondu au contact du sol et des murs, sans coupure nette
               float sh = 0.72 + 0.55 * clamp(dot(q * vec2(2.0, -2.0), vL.yz) + (n - 0.5) * 0.9, -0.6, 0.8);         // face au soleil plus claire
               vec3 c = pow(vC.rgb, vec3(2.2)) * mix(uLight * sh, vec3(1.0 + 3.6 * uHdr) * (0.55 + n), uFire);              // flammes au-delà de 1 : halo
               gl_FragColor = vec4(mix(pow(c, vec3(0.4545)), c, uHdr), a); }`
@@ -6545,18 +6618,23 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
           d[o + 3] = d[o + 3] * dr + wx * 0.25 * dt; d[o + 5] = d[o + 5] * dr + wz * 0.25 * dt; d[o + 4] = d[o + 4] * dr + (d[o + 18] - d[o + 19]) * dt;
           d[o] += d[o + 3] * dt; d[o + 1] += d[o + 4] * dt; d[o + 2] += d[o + 5] * dt;
         }
-        const n = this.n;
-        for (let i = 0; i < n; i++) {
-          const o = i * FXS, k = 1 - d[o + 6] / d[o + 7], a = d[o + 16] * Math.min(1, k * 9) * Math.pow(1 - k, 1.25);
+        const n = this.n; if (!n) { this.geo.setDrawRange(0, 0); return; }
+        // Tri par distance (256 classes logarithmiques, coût linéaire) : de la plus lointaine à la plus proche, pour un mélange juste
+        const cp = camera.position, B = this.bin, K = this.key; B.fill(0);
+        for (let i = 0; i < n; i++) { const o = i * FXS, x = d[o] - cp.x, y = d[o + 1] - cp.y, z = d[o + 2] - cp.z, b = 255 - Math.min(255, Math.log2(1 + x * x + y * y + z * z) * 9.5 | 0); K[i] = b; B[b + 1]++; }
+        for (let i = 1; i < 257; i++) B[i] += B[i - 1];
+        for (let j = 0; j < n; j++) {
+          const i = B[K[j]]++, o = j * FXS, k = 1 - d[o + 6] / d[o + 7], a = d[o + 16] * Math.min(1, k * 9) * Math.pow(1 - k, 1.25);
           this.pos[i * 3] = d[o]; this.pos[i * 3 + 1] = d[o + 1]; this.pos[i * 3 + 2] = d[o + 2];
           this.size[i] = d[o + 8] + (d[o + 9] - d[o + 8]) * k; this.sd[i * 2] = (d[o + 7] * 917.13) % 1; this.sd[i * 2 + 1] = k;
           this.col[i * 4] = d[o + 10] + (d[o + 13] - d[o + 10]) * k; this.col[i * 4 + 1] = d[o + 11] + (d[o + 14] - d[o + 11]) * k; this.col[i * 4 + 2] = d[o + 12] + (d[o + 15] - d[o + 12]) * k; this.col[i * 4 + 3] = a;
         }
+        for (const a of [this.aPos, this.aSize, this.aCol, this.aSd]) { a.updateRange.offset = 0; a.updateRange.count = n * a.itemSize; }      // seules les particules vivantes partent vers le GPU
         this.geo.setDrawRange(0, n); this.aPos.needsUpdate = this.aSize.needsUpdate = this.aCol.needsUpdate = this.aSd.needsUpdate = true;
       }
       clear() { this.n = 0; this.geo.setDrawRange(0, 0); }
     }
-    const FXG = { ready: false, smoke: null, fire: null, tex: null };
+    const FXG = { ready: false, smoke: null, fire: null, tex: null, res: { value: new THREE.Vector2(1, 1) } };
     function fxInit() {
       if (FXG.ready) return;
       const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
@@ -6570,6 +6648,7 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
     function fxUpdate(dt) {
       if (!FXG.ready) return;
       const u = renderer.domElement.height * 0.5 / Math.tan(camera.fov * Math.PI / 360);
+      renderer.getDrawingBufferSize(FXG.res.value);
       FXG.smoke.mat.uniforms.uScale.value = FXG.fire.mat.uniforms.uScale.value = u;
       if (dt > 0) { FXG.smoke.update(dt); FXG.fire.update(dt); }
     }
@@ -8346,6 +8425,8 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
     }
 
     init();
+    // Écran peu haut : l'aide recouvrirait les instruments, elle reste fermée jusqu'à H (ou le bouton « Commandes »)
+    if (innerHeight < 950 && !IS_TOUCH) addEventListener('load', () => { $('help').style.display = 'none'; toast('H : liste des commandes', 'info'); });
   </script>
 
   <!-- ═══════════ EXTENSION COMBAT · coller juste avant </body>, après le script principal ═══════════ -->
@@ -9077,7 +9158,7 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
         return K.build(root);
       }
       function createJet(ac, hostile) {
-        if (!PLANE_TPL.has(ac.look)) PLANE_TPL.set(ac.look, buildJet(ac, hostile));
+        if (!PLANE_TPL.has(ac.look)) { if (!hostile) skinScale(ac.look); try { PLANE_TPL.set(ac.look, buildJet(ac, hostile)); } finally { SKIN_K = 1; } }
         return instancePlane(PLANE_TPL.get(ac.look));
       }
 
@@ -11926,16 +12007,16 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
       // Lancer de rayon à résolution réduite dans la couche de nuages (couverture 2D × bruit 3D de Perlin-Worley, érosion), éclairage par
       // absorption vers le soleil + diffusion avant (liserés), puis brouillard de vallée posé sur le relief, éclairé seulement là où les nuages
       // laissent passer le soleil : ce sont les rayons. Accumulation temporelle, puis agrandissement guidé par la profondeur.
-      const VOLN = `precision highp sampler3D; uniform sampler3D n3; uniform sampler2D dep, gnd; uniform vec2 nf, tn; uniform vec3 cp, cR, cU, cF, sd, sunC, ambT, ambB, hz, aur; uniform vec4 fg, bolt; uniform float fr, sig, gE;\n` + CW_GLSL;
+      const VOLN = `precision highp sampler3D; uniform sampler3D n3; uniform sampler2D dep, gnd; uniform vec2 nf, tn; uniform vec3 cp, cR, cU, cF, sd, sunC, ambT, ambB; uniform vec4 fg, bolt; uniform float fr, sig, gE; uniform vec3 envSun; uniform vec2 envFog; uniform sampler2D skyLut;\n` + ATMO_GLSL + CW_GLSL;
       const VOL = pass(VOLN + `
         float lin(float z) { z = z * 2.0 - 1.0; return 2.0 * nf.x * nf.y / (nf.y + nf.x - z * (nf.y - nf.x)); }
         float dens(vec3 p, bool fine) {
           float h = (p.y - cwP.x) / (cwP.y - cwP.x); if (h <= 0.0 || h >= 1.0) return 0.0;
           float c = cwCov(p.xz); if (c < 0.02) return 0.0;
           float top = mix(0.3, 1.0, c), pr = smoothstep(0.0, 0.09, h) * (1.0 - smoothstep(top * 0.5, top, h));
-          vec3 q = (p + vec3(cwOff.x, 0.0, cwOff.y)) / 2300.0; vec4 n = texture(n3, q);
+          vec3 q = (p + vec3(cwOff.x, 0.0, cwOff.y)) / vec3(2300.0, 1300.0, 2300.0); vec4 n = texture(n3, q);      // relief vertical plus serré : des bourgeons, pas des rideaux
           float d = clamp((n.r * pr - (1.0 - c * 0.72)) / (c * 0.72) + 0.12 * c * pr, 0.0, 1.0);
-          if (fine && d > 0.0) { float e = texture(n3, q * 6.1 + vec3(0.0, -fr * 0.0, 0.0)).g; d = clamp((d - e * 0.34 * (1.0 - d)) / (1.0 - 0.34 * e), 0.0, 1.0); }
+          if (fine && d > 0.0) { float e = texture(n3, q * vec3(6.1, 3.5, 6.1)).g * 0.7 + texture(n3, q * vec3(17.0, 9.6, 17.0)).g * 0.3; d = clamp((d - e * 0.46 * (1.0 - d)) / (1.0 - 0.46 * e), 0.0, 1.0); }
           return d * mix(0.45, 1.0, smoothstep(0.0, 0.5, h));
         }
         float hg(float c, float g) { float k = 1.0 + g * g - 2.0 * g * c; return (1.0 - g * g) / (k * sqrt(k)); }
@@ -11944,13 +12025,13 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
           vec2 nd = vUv * 2.0 - 1.0; vec3 ray = cF + cR * nd.x * tn.x + cU * nd.y * tn.y; float rl = length(ray); vec3 d = ray / rl;
           float dz = texture2D(dep, vUv).r, far = dz > 0.99999 ? 1e6 : lin(dz) * rl;
           float j = fract(52.9829189 * fract(dot(gl_FragCoord.xy + fr * 5.588238, vec2(0.06711056, 0.00583715))));
-          float mu = dot(d, sd), ph = min(mix(hg(mu, 0.72), hg(mu, -0.18), 0.55), 5.0); vec3 back = hz + aur * (pow(max(mu, 0.0), 6.0) + mu * mu * 0.3 * step(0.0, mu)) * 0.35;
+          float mu = dot(d, sd), ph = min(mix(hg(mu, 0.72), hg(mu, -0.18), 0.55), 5.0); vec3 back = atmo(d);
           // Nuages
           vec3 S = vec3(0.0); float T = 1.0, ta = 0.0, tw = 0.0;
           float a = (cwP.x - cp.y) / d.y, b = (cwP.y - cp.y) / d.y, t0 = max(min(a, b), 0.0), t1 = min(max(a, b), min(far, 17000.0));
           if (abs(d.y) < 1e-4) { t0 = 0.0; t1 = cp.y > cwP.x && cp.y < cwP.y ? min(far, 17000.0) : -1.0; }
           if (t1 > t0) {
-            float t = t0, ds = 26.0 + t0 * 0.03; t += ds * j; float sk = 1.0;
+            float sk = 2.4, ds = (26.0 + t0 * 0.03) * sk, t = t0 + ds * j;                        // décalage sur un grand pas entier : sinon les nuages minces sont découpés en tranches
             for (int i = 0; i < STEPS; i++) {
               if (t > t1 || T < 0.02) break;
               vec3 p = cp + d * t; ds = (26.0 + t * 0.03) * sk; float n = dens(p, t < 9000.0);
@@ -11979,14 +12060,17 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
             } }
           vec4 o = cp.y > cwP.y ? vec4(S + F * T, T * Tf) : vec4(F + S * Tf, T * Tf);
           gl_FragColor = vec4(min(o.rgb, vec3(20.0)), o.a);
-        }`, { n3: U(null), dep: U(null), gnd: U(null), nf: U(T2()), tn: U(T2()), cp: U(V()), cR: U(V()), cU: U(V()), cF: U(V()), sd: U(sunDir), sunC: U(new THREE.Color()), ambT: U(new THREE.Color()), ambB: U(new THREE.Color()), hz: U(ENV.hz), aur: ENVU.envSunCol,
+        }`, { n3: U(null), dep: U(null), gnd: U(null), nf: U(T2()), tn: U(T2()), cp: U(V()), cR: U(V()), cU: U(V()), cF: U(V()), sd: U(sunDir), sunC: U(new THREE.Color()), ambT: U(new THREE.Color()), ambB: U(new THREE.Color()), envSun: ENVU.envSun, envFog: ENVU.envFog, skyLut: ENVU.skyLut,
           fg: U(new THREE.Vector4()), bolt: U(new THREE.Vector4()), fr: U(0), sig: U(0.02), gE: U(1), cwTex: CW.cwTex, cwOff: CW.cwOff, cwP: CW.cwP });
       VOL.defines = { STEPS: GFX.id === 'ultra' ? 72 : 52, FSTEPS: GFX.id === 'ultra' ? 18 : 13 };
-      const VTAA = pass(`uniform sampler2D t, h, dep; uniform mat4 mb; uniform vec2 px, nf; uniform float keep;
+      const VTAA = pass(`uniform sampler2D t, h, dep; uniform mat4 vi, pp; uniform vec3 cp; uniform vec2 px, sl; uniform float keep;
         void main() { vec4 c = texture2D(t, vUv), a = c, b = c; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec4 s = texture2D(t, vUv + vec2(float(x), float(y)) * px); a = min(a, s); b = max(b, s); }
-          float z = texture2D(dep, vUv).r; vec4 q = mb * vec4(vUv * 2.0 - 1.0, min(z, 0.9998) * 2.0 - 1.0, 1.0); vec2 u = q.xy / q.w * 0.5 + 0.5;
+          float z = texture2D(dep, vUv).r; vec4 W = vi * vec4(vUv * 2.0 - 1.0, min(z, 0.9998) * 2.0 - 1.0, 1.0); vec3 r = W.xyz / W.w - cp; float l = length(r); r /= l;
+          // Le nuage n'est pas au fond de l'image : reprojection à la distance de la couche nuageuse (pas de traînées en volant vite)
+          float s = cp.y < sl.x ? (sl.x + 200.0 - cp.y) / r.y : cp.y > sl.y ? (sl.y - 300.0 - cp.y) / r.y : 700.0; if (s < 0.0 || s > 17000.0) s = 17000.0;
+          vec4 q = pp * vec4(cp + r * (z < 0.99999 ? min(l, s) : s), 1.0); vec2 u = q.xy / q.w * 0.5 + 0.5;
           float k = keep * step(0.0, u.x) * step(u.x, 1.0) * step(0.0, u.y) * step(u.y, 1.0); vec4 e = (b - a) * 0.15 + 0.004;
-          gl_FragColor = mix(c, clamp(texture2D(h, u), a - e, b + e), k); }`, { t: U(null), h: U(null), dep: U(null), mb: U(new THREE.Matrix4()), px: U(T2()), nf: U(T2()), keep: U(0) });
+          gl_FragColor = mix(c, clamp(texture2D(h, u), a - e, b + e), k); }`, { t: U(null), h: U(null), dep: U(null), vi: U(new THREE.Matrix4()), pp: U(new THREE.Matrix4()), cp: U(V()), sl: U(T2()), px: U(T2()), keep: U(0) });
       // Scène × occlusion, puis nuages et brouillard agrandis en choisissant les voisins de même profondeur (contours nets)
       const MIX = pass(`uniform sampler2D t, v, dep, ao; uniform vec2 nf, px; uniform float aoK, on;
         float lin(vec2 u) { float z = texture2D(dep, u).r * 2.0 - 1.0; return 2.0 * nf.x * nf.y / (nf.y + nf.x - z * (nf.y - nf.x)); }
@@ -12040,7 +12124,7 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
         u.fg.value.set(0.00042 * VC.fog * gold, 95 + 40 * VC.fog, 900, 0.000022 * VC.fog * gold); u.sig.value = VC.sig; u.fr.value = VC.fr = (VC.fr + 1) % 32;
         u.bolt.value.set(BOLT.at.x, BOLT.at.y, BOLT.at.z, BOLT.flash * BOLT.flash);
         draw(VOL, R.vol);
-        const v = VTAA.uniforms; v.t.value = R.vol.texture; v.h.value = R.vh[0].texture; v.dep.value = dep; v.mb.value.copy(vp).invert().premultiply(vpPrev); v.px.value.set(1 / R.vol.width, 1 / R.vol.height); v.keep.value = VC.hist && mbOk ? 0.88 : 0;
+        const v = VTAA.uniforms; v.t.value = R.vol.texture; v.h.value = R.vh[0].texture; v.dep.value = dep; v.vi.value.copy(vp).invert(); v.pp.value.copy(vpPrev); v.cp.value.copy(camera.position); v.sl.value.set(P.x, P.y); v.px.value.set(1 / R.vol.width, 1 / R.vol.height); v.keep.value = VC.hist && mbOk ? 0.88 : 0;
         draw(VTAA, R.vh[1]); R.vh.reverse(); VC.hist = true;
       }
 
@@ -12089,6 +12173,34 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
       const hudOn = () => S.cam === 1 && AC.jet && !S.crashed;
       function hudLayer(target) { if (!hudOn()) return; const m = camera.layers.mask; camera.layers.set(6); layer(camera, target, null, false); camera.layers.mask = m; }
 
+      // ════════ Objets transparents proches (flammes, fumée, hélice, vapeur, pluie…) ════════
+      // Ils n'écrivent pas la profondeur : dessinés avec la scène, ils seraient recouverts par les nuages situés derrière eux. Ils sont donc mis sur
+      // le calque 7, dessinés après les nuages dans R.tr (couleur prémultipliée, profondeur de la scène) puis posés sur l'image.
+      const FRONT = { add: new Set(), n: 0 };
+      camera.layers.enable(7);
+      const OVER = pass('uniform sampler2D t; void main() { gl_FragColor = texture2D(t, vUv); }', { t: U(null) });
+      Object.assign(OVER, { transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
+      function frontSort(on) {
+        FRONT.add.clear(); FRONT.n = 0; const cp = camera.position, lo = CW.cwP.value.x, hi = CW.cwP.value.y;
+        for (const o of scene.children) {
+          if (o === worldGroup || o === sky || o === CLOUD.mesh || o === BOLT.mesh || o.isLight || !o.visible) continue;
+          const p = o.position, free = !o.frustumCulled || p.distanceTo(cp) < 400 || (p.y < lo && cp.y < lo) || (p.y > hi && cp.y > hi);           // aucun nuage entre la caméra et lui
+          o.traverse(m => {
+            const t = m.material; if (!t || !t.transparent || t.depthWrite || t.polygonOffset || m.layers.mask === 64) return;
+            const f = on && free; m.layers.set(f ? 7 : 0); if (!f) return; FRONT.n++; if (t.blending === THREE.AdditiveBlending) FRONT.add.add(t);
+          });
+        }
+      }
+      function front() {
+        if (!FRONT.n) return;
+        for (const m of FRONT.add) Object.assign(m, { blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });   // l'additif ne cache rien
+        const m = camera.layers.mask, a = renderer.getClearAlpha(); renderer.getClearColor(_cc); renderer.setClearColor(0, 0); renderer.setRenderTarget(R.tr); renderer.clear(true, false, false);
+        camera.layers.set(7); layer(camera, R.tr, null, false); camera.layers.mask = m; renderer.setClearColor(_cc, a);
+        for (const m of FRONT.add) Object.assign(m, { blending: THREE.AdditiveBlending, blendSrcAlpha: null, blendDstAlpha: null });
+        OVER.uniforms.t.value = R.tr.texture; const ac = renderer.autoClear; renderer.autoClear = false; draw(OVER, R.lit); renderer.autoClear = ac;
+      }
+      const _cc = new THREE.Color();
+
       const LIN = 'uniform sampler2D dep; uniform vec2 nf; float lin(vec2 u) { float z = texture2D(dep, u).r * 2.0 - 1.0; return 2.0 * nf.x * nf.y / (nf.y + nf.x - z * (nf.y - nf.x)); }\n';
       // Occlusion ambiante : 12 échantillons en spirale, rayon croissant avec la distance (contacts de près, îlots de ville de loin)
       const AO = pass(LIN + `uniform vec2 tn, px;
@@ -12104,13 +12216,14 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
       const AOB = pass(LIN + `uniform sampler2D t; uniform vec2 px; void main() { vec2 qo = px * 0.125; float z = lin(vUv + qo), s = 0.0, w = 0.0;
           for (int y = -2; y < 2; y++) for (int x = -2; x < 2; x++) { vec2 u = vUv + (vec2(float(x), float(y)) + 0.5) * px; float k = exp(-abs(lin(u + qo) - z) / (0.02 * z + 0.05)) + 0.001; s += texture2D(t, u).r * k; w += k; } gl_FragColor = vec4(s / w); }`, { t: U(null), dep: U(null), nf: U(T2()), px: U(T2()) });
       const COMP = pass(LIN + THREE.ShaderChunk.tonemapping_pars_fragment + `
-        uniform sampler2D t, bl, stk, ray, ao; uniform mat4 mb; uniform vec4 k; uniform vec4 k2; uniform float asp, tm, gh; uniform vec3 rayC;
+        uniform sampler2D t, bl, stk, ray, ao, ex; uniform vec4 mo[6]; uniform vec2 mv[6]; uniform float key; uniform vec3 gS, gH; uniform mat4 mb; uniform vec4 k; uniform vec4 k2; uniform float asp, tm, gh; uniform vec3 rayC;
         // k = halo, traînée, rayons, occlusion · k2 = flou de vitesse, distance de l'avion, nuit, longueur maximale du flou
         void main() {
           float d = texture2D(dep, vUv).r, z = lin(vUv); vec3 c = texture2D(t, vUv).rgb;
           float a = mix(1.0, texture2D(ao, vUv).r, k.w); c = min(c, vec3(60.0)) * a;
           if (k2.x > 0.0) {                                                        // flou de vitesse : reprojection de l'image précédente ; l'avion reste net
             vec4 q = mb * vec4(vec3(vUv, d) * 2.0 - 1.0, 1.0); vec2 v = (vUv - (q.xy / q.w * 0.5 + 0.5)) * k2.x * smoothstep(k2.y, k2.y * 1.6 + 6.0, z);
+            for (int i = 0; i < 6; i++) if (mo[i].w > 0.0 && z > mo[i].w) v = mix(v, mv[i] * k2.x, smoothstep(mo[i].z, mo[i].z * 0.7, length((vUv - mo[i].xy) * vec2(asp, 1.0))));      // avions, missiles, camion : leur propre mouvement
             float l = length(v * vec2(asp, 1.0)); v *= min(1.0, k2.w / max(l, 1e-5));
             if (l > 0.0012) { vec3 s = c; float w = 1.0; float j = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
               for (int i = 0; i < 8; i++) { vec2 u = clamp(vUv + v * ((float(i) + 0.5 + j) / 8.0 - 0.5), 0.0, 1.0); float g = smoothstep(k2.y, k2.y * 1.2 + 2.0, lin(u)); s += min(texture2D(t, u).rgb, vec3(12.0)) * a * g; w += g; } c = s / w; }
@@ -12121,17 +12234,48 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
           }
           c += texture2D(bl, vUv).rgb * k.x + texture2D(stk, vUv).rgb * k.y * vec3(0.55, 0.75, 1.0) + texture2D(ray, vUv).rgb * k.z * rayC;
           vec2 e = (vUv - 0.5) * vec2(mix(1.0, asp, 0.4), 1.0); c *= 1.0 - 0.36 * smoothstep(0.25, 1.1, dot(e, e) * 2.0);        // vignettage
+          c *= clamp(pow(key / max(texture2D(ex, vec2(0.5)).r, 1e-4), 0.35), 0.8, 1.25);                                         // l'œil s'habitue : ± un tiers de diaphragme
           c = ACESFilmicToneMapping(c);
-          float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); c = mix(c * vec3(0.95, 0.99, 1.07), c, smoothstep(0.0, 0.4, l));              // ombres légèrement froides
+          float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); c = mix(c * gS, c * gH, smoothstep(0.0, 0.4, l));              // ombres légèrement froides
           gl_FragColor = linearToOutputTexel(vec4(c, 1.0));
           gl_FragColor.rgb += (fract(sin(dot(gl_FragCoord.xy + tm, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * mix(0.012, 0.022, k2.z);   // grain (supprime aussi les bandes du ciel)
-        }`, { t: U(null), dep: U(null), nf: U(T2()), bl: U(null), stk: U(null), ray: U(null), ao: U(null), mb: U(new THREE.Matrix4()), k: U(new THREE.Vector4()), k2: U(new THREE.Vector4()), asp: U(1), tm: U(0), gh: U(0), rayC: U(V(1, 1, 1)), toneMappingExposure: U(1) });
+        }`, { t: U(null), dep: U(null), nf: U(T2()), bl: U(null), stk: U(null), ray: U(null), ao: U(null), mb: U(new THREE.Matrix4()), k: U(new THREE.Vector4()), k2: U(new THREE.Vector4()), asp: U(1), tm: U(0), gh: U(0), rayC: U(V(1, 1, 1)), toneMappingExposure: U(1), ex: U(null), key: U(0.2), gS: U(V(1, 1, 1)), gH: U(V(1, 1, 1)), mo: U([...Array(6)].map(() => new THREE.Vector4())), mv: U([...Array(6)].map(T2)) });
+      // Luminance moyenne (logarithmique, centre favorisé) de l'image, lissée dans le temps : exposition automatique
+      const EXPO = pass(`uniform sampler2D t, o; uniform float k; void main() { float s = 0.0, w = 0.0;
+          for (int y = 0; y < 10; y++) for (int x = 0; x < 16; x++) { vec2 u = (vec2(float(x), float(y)) + 0.5) / vec2(16.0, 10.0); float g = 1.2 - length(u - 0.5); s += log(max(dot(min(textureLod(t, u, 0.0).rgb, vec3(8.0)), vec3(0.2126, 0.7152, 0.0722)), 1e-3)) * g; w += g; }
+          gl_FragColor = vec4(mix(texture2D(o, vec2(0.5)).r, exp(s / w), k)); }`, { t: U(null), o: U(null), k: U(1) });
+      // Luminance de référence et teinte des ombres / hautes lumières selon l'heure
+      const GRADE = { jour: [0.33, [0.95, 0.99, 1.07], [1, 1, 1]], apres: [0.3, [0.95, 0.99, 1.06], [1.01, 1, 0.985]], dore: [0.26, [0.93, 0.99, 1.09], [1.025, 1, 0.965]], crep: [0.14, [0.95, 0.97, 1.1], [1.02, 0.99, 0.985]], nuit: [0.028, [0.92, 0.98, 1.12], [0.985, 1, 1.02]] };
+      // Mouvement propre des objets mobiles : décalage à l'écran depuis l'image précédente
+      const MOV = new WeakMap(), mvA = V(), mvB = V();
+      function movers(blur) {
+        const u = COMP.uniforms, list = [], cp = camera.position;
+        if (blur > 0) {
+          for (const o of scene.children) if (o !== plane && o.visible && (o.userData.parts || o === truck)) list.push([o, o.position.distanceToSquared(cp)]);
+          for (const m of window.SKYWAY_COMBAT ? SKYWAY_COMBAT.state.missiles : []) list.push([m.m, m.m.position.distanceToSquared(cp)]);
+          list.sort((a, b) => a[1] - b[1]);
+        }
+        let n = 0; const ty = Math.tan(camera.fov * Math.PI / 360);
+        for (const [o, d2] of list) {
+          let q = MOV.get(o); if (!q) { const s = new THREE.Box3().setFromObject(o).getSize(mvA); MOV.set(o, q = { p: o.position.clone(), r: s.length() * 0.42, f: -9 }); }
+          const d = Math.sqrt(d2), step = o.position.distanceTo(q.p);
+          if (n < 6 && q.f === frame - 1 && d < 2500 && step < 60) {
+            const w = mvA.copy(o.position).sub(cp).dot(_f); if (w > q.r) {
+              mvA.copy(o.position).applyMatrix4(vp); mvB.copy(q.p).applyMatrix4(vpPrev);
+              u.mo.value[n].set(mvA.x * 0.5 + 0.5, mvA.y * 0.5 + 0.5, q.r / (w * ty * 2), w - q.r); u.mv.value[n++].set((mvA.x - mvB.x) / 2, (mvA.y - mvB.y) / 2);
+            }
+          }
+          q.p.copy(o.position); q.f = frame;
+        }
+        while (n < 6) u.mo.value[n++].w = 0; frame++;
+      }
+      let frame = 0;
 
       // ════════ Cibles (suivent la résolution dynamique) ════════
-      const R = { w: 0, h: 0, hdr: null, bloom: [], up: [], st: [], ray: null, ao: null, aob: null, lit: null, prev: null, vol: null, vh: [], white: null, black: null };
+      const R = { w: 0, h: 0, hdr: null, bloom: [], up: [], st: [], ray: null, ao: null, aob: null, lit: null, tr: null, exA: null, exB: null, exOk: false, prev: null, vol: null, vh: [], white: null, black: null };
       const px1 = v => { const t = new THREE.DataTexture(new Uint8Array([v, v, v, 255]), 1, 1, THREE.RGBAFormat); t.needsUpdate = true; return t; };
       R.white = px1(255); R.black = px1(0);
-      const drop = () => { for (const t of [R.hdr, R.ray, R.ao, R.aob, R.lit, R.prev, R.vol, ...R.vh, ...R.bloom, ...R.up, ...R.st]) if (t) { if (t.depthTexture) t.depthTexture.dispose(); t.dispose(); } R.bloom = []; R.up = []; R.st = []; R.vh = []; R.w = 0; VC.hist = false; ACU.acPOn.value = 0; };
+      const drop = () => { for (const t of [R.hdr, R.ray, R.ao, R.aob, R.lit, R.tr, R.exA, R.exB, R.prev, R.vol, ...R.vh, ...R.bloom, ...R.up, ...R.st]) if (t) { if (t.depthTexture) t.depthTexture.dispose(); t.dispose(); } R.bloom = []; R.up = []; R.st = []; R.vh = []; R.w = 0; R.exOk = false; VC.hist = false; ACU.acPOn.value = 0; };
       function targets(w, h) {
         if (w === R.w && h === R.h) return;
         drop(); R.w = w; R.h = h;
@@ -12141,12 +12285,14 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
         for (let i = 1; i <= 6; i++) { R.bloom.push(rt(w >> i, h >> i)); if (i < 6) R.up.push(rt(w >> i, h >> i)); }
         R.st = [rt(w >> 3, h >> 3), rt(w >> 3, h >> 3)]; R.ray = rt(w >> 2, h >> 2);
         R.ao = HQ ? rt(w >> 1, h >> 1) : null; R.aob = HQ ? rt(w >> 1, h >> 1) : null;
-        R.lit = rt(w, h); R.prev = rt(w >> 1, h >> 1); R.prev.texture.minFilter = R.prev.texture.magFilter = THREE.NearestFilter;
+        R.lit = rt(w, h); R.exA = rt(1, 1); R.exB = rt(1, 1);
+        R.tr = HQ ? new THREE.WebGLRenderTarget(w, h, o) : null; if (R.tr) R.tr.depthTexture = R.hdr.depthTexture;      // profondeur partagée avec la scène
+        R.prev = rt(w >> 1, h >> 1); R.prev.texture.minFilter = R.prev.texture.magFilter = THREE.NearestFilter;
         const vd = GFX.id === 'ultra' ? 2 : 3; if (HQ) { R.vol = rt(Math.ceil(w / vd), Math.ceil(h / vd)); R.vh = [rt(R.vol.width, R.vol.height), rt(R.vol.width, R.vol.height)]; }
       }
 
       // ════════ Reflet planaire de la mer et des rivières (niveaux Élevé et Ultra, caméra sous 700 m) ════════
-      const MIR = { cam: new THREE.PerspectiveCamera(), rt: null, plane: new THREE.Plane(), clip: new THREE.Vector4(), q: new THREE.Vector4(), hide: [] };
+      const MIR = { cam: (() => { const c = new THREE.PerspectiveCamera(); c.layers.enable(7); return c; })(), rt: null, plane: new THREE.Plane(), clip: new THREE.Vector4(), q: new THREE.Vector4(), hide: [] };
       const _r = V(), _u = V(), _t = V(), _f = V();
       const seaNear = () => { const c = camera.position; for (let r = 0, m = clamp(600 + c.y * 12, 900, 3000); r <= m; r += 300) for (let a = 0; a < 6.28; a += r ? Math.PI / 6 : 7) if (terrainHeight(c.x + Math.sin(a) * r, c.z + Math.cos(a) * r) < SEA) return true; return false; };
       let seaT = 0, sea = false;
@@ -12241,7 +12387,7 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
         BOLT.flash = Math.max(0, BOLT.flash - dt * 3.2);
         const f = BOLT.flash * BOLT.flash;
         hemiLight.intensity = ENV.hemiI * (1 + f * 2.2);
-        const u = sky.material.uniforms; u.skyHz.value.copy(ENV.hz).multiplyScalar(1 + f * 1.3); u.skyTop.value.copy(ENV.top).multiplyScalar(1 + f * 1.8); scene.fog.color.copy(u.skyHz.value);
+        const u = sky.material.uniforms; u.skyHz.value.copy(ENV.hz).multiplyScalar(1 + f * 1.3); u.skyTop.value.copy(ENV.top).multiplyScalar(1 + f * 1.8); scene.fog.color.copy(u.skyHz.value); ENVU.envFog.value.y = 1 + f * 1.4;
         BOLT.mesh.visible = BOLT.flash > 0.05; BOLT.mesh.material.opacity = Math.min(1, BOLT.flash * 1.5);
       }
 
@@ -12389,7 +12535,8 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
         const g = renderer.getDrawingBufferSize(T2()), w = g.x, h = g.y; targets(w, h);
         const tm = renderer.toneMapping; renderer.toneMapping = THREE.NoToneMapping;
         mirror(w, h);
-        renderer.setRenderTarget(R.hdr); renderer.render(scene, camera);
+        if (R.vol) camera.layers.disable(7);
+        renderer.setRenderTarget(R.hdr); renderer.render(scene, camera); camera.layers.enable(7);
         const dep = R.hdr.depthTexture, asp = w / h, ty = Math.tan(camera.fov * Math.PI / 360), src = R.lit.texture;
         vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
         if (R.ao) {
@@ -12399,6 +12546,7 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
         if (R.vol) volume(dt, dep, asp, ty);
         { const u = MIX.uniforms; u.t.value = R.hdr.texture; u.v.value = R.vol ? R.vh[0].texture : R.black; u.on.value = R.vol ? 1 : 0; if (R.vol) u.px.value.set(1 / R.vol.width, 1 / R.vol.height); u.dep.value = dep; u.ao.value = R.aob ? R.aob.texture : R.white; u.aoK.value = R.aob ? 0.9 : 0; u.nf.value.set(camera.near, camera.far); draw(MIX, R.lit); }
         { const u = PREV.uniforms; u.t.value = src; u.dep.value = dep; u.nf.value.set(camera.near, camera.far); draw(PREV, R.prev); ACU.acPrev.value = R.prev.texture; ACU.acPM.value.copy(vp); ACU.acPOn.value = 1; }
+        if (R.vol) front();
         hudLayer(R.lit);
         // Halo en pyramide
         let t = src; R.bloom.forEach((b, i) => { DOWN.uniforms.t.value = t; DOWN.uniforms.px.value.set(1 / (i ? R.bloom[i - 1].width : w), 1 / (i ? R.bloom[i - 1].height : h)); DOWN.uniforms.first.value = i ? 0 : 1; draw(DOWN, b); t = b.texture; });
@@ -12416,10 +12564,13 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
         u.mb.value.copy(vp).invert().premultiply(vpPrev);
         // Obturateur plus long en vol rasant, à grande vitesse et plein gaz
         const rush = S.onGround || S.crashed ? 0 : clamp((S.speed - 70) / 180, 0, 1) * (0.35 + 0.65 * Math.max(1 - clamp(S.agl / 260, 0, 1), S.ab ? 0.8 : 0));
-        const blur = mbOk && dt > 0 && !S.paused && !REDUCED.matches ? clamp(0.5 * (1 / 60) / dt, 0.1, 0.6) * (1 + 0.9 * rush) : 0; vpPrev.copy(vp); mbOk = true;
+        const blur = mbOk && dt > 0 && !S.paused && !REDUCED.matches ? clamp(0.5 * (1 / 60) / dt, 0.1, 0.6) * (1 + 0.9 * rush) : 0; camera.getWorldDirection(_f); movers(blur); vpPrev.copy(vp); mbOk = true;
         u.t.value = src; u.dep.value = dep; u.nf.value.set(camera.near, camera.far); u.bl.value = t; u.stk.value = R.st[1].texture; u.ray.value = ks > 0 ? R.ray.texture : R.black; u.ao.value = R.white;
         u.k.value.set(0.32 + 0.16 * ENV.night, 0.35, ks * 0.55, 0); u.k2.value.set(blur, S.cam === 1 ? 4 : pd + AC.look.span * 0.5, ENV.night, 0.035 + 0.035 * rush); u.gh.value = ENVS.sky === 'clair' ? 0.05 + 0.03 * ENV.night : 0.02;
         u.asp.value = asp; u.tm.value = (tick = (tick + 1) % 64) * 1.37; u.toneMappingExposure.value = renderer.toneMappingExposure;
+        { const e = EXPO.uniforms, G = GRADE[ENVS.time] || GRADE.jour, st = ENVS.sky === 'orage' ? 0.42 : ENVS.sky === 'pluie' ? 0.6 : 1;
+          e.t.value = R.prev.texture; e.o.value = R.exA.texture; e.k.value = R.exOk ? 1 - Math.exp(-Math.min(dt, 0.1) * 1.6) : 1; draw(EXPO, R.exB); [R.exA, R.exB] = [R.exB, R.exA]; R.exOk = true;
+          u.ex.value = R.exA.texture; u.key.value = G[0] * (ENVS.time === 'nuit' ? 1 : st); u.gS.value.set(...G[1]); u.gH.value.set(...G[2]); }
         draw(COMP, null); renderer.toneMapping = tm;
       }
       let was = null;
@@ -12430,10 +12581,10 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
         const st = S.paused ? 0 : dt;
         rainTick(st); stormTick(dt); vapourTick(st); burnerTick(st); lampTick();
         const vo = volOn(); CW.cwP.value.w = vo ? 1 : 0; CLOUD.mesh.visible = !vo; ACU.acIn.value = S.cam === 1 && !S.crashed ? 1 : 0;
-        ocean(); planeShadow();
+        ocean(); planeShadow(); frontSort(vo);
         if (on) post(dt); else { renderer.setRenderTarget(null); _direct(dt); hudLayer(null); }      // l'océan et l'ombre propre laissent leur cible active
       };
-      window.SKYWAY_FX = { strike, postOn, _test: { R, MIR, RAIN, BOLT, cones, tips, VOL, VC, OC, PSH } };
+      window.SKYWAY_FX = { strike, postOn, _test: { FRONT, COMP, R, MIR, RAIN, BOLT, cones, tips, VOL, VC, OC, PSH } };
     })();
   </script>
 
