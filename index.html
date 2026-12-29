@@ -4025,11 +4025,11 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
     const BLD = { cell: 64, map: new Map(), n: 0 };          // emprises des bâtiments (boîtes orientées) par case de 64 m
     const strHash = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
     function addFootprint(x, z, ca, sa, hw, hd, top) {
-      const b = { x, z, ca, sa, hw, hd, top }, r = Math.hypot(hw, hd), C = BLD.cell;
+      const b = { x, z, ca, sa, hw, hd, top, top0: top }, r = Math.hypot(hw, hd), C = BLD.cell;
       for (let j = Math.floor((z - r) / C); j <= Math.floor((z + r) / C); j++) for (let i = Math.floor((x - r) / C); i <= Math.floor((x + r) / C); i++) {
         const k = i + ',' + j; let a = BLD.map.get(k); if (!a) BLD.map.set(k, a = []); a.push(b);
       }
-      BLD.n++;
+      BLD.n++; return b;
     }
     // Bâtiment touché par le point (x, y, z) élargi de pad mètres (null sinon)
     function buildingAt(x, y, z, pad = 0) {
@@ -4038,7 +4038,7 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
       for (const b of a) {
         if (y > b.top + pad * 0.4) continue;
         const dx = x - b.x, dz = z - b.z, u = dx * b.ca - dz * b.sa, v = dx * b.sa + dz * b.ca;
-        if (Math.abs(u) < b.hw + pad && Math.abs(v) < b.hd + pad) return b;
+        if (Math.abs(u) < b.hw + pad && Math.abs(v) < b.hd + pad && (!b.fr || DST.solid(b, u, y, v, pad))) return b;
       }
       return null;
     }
@@ -4060,17 +4060,25 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
     // par fenêtre et par bâtiment, pied des murs assombri (occlusion), toit plat à teinte variable.
     function facadeMat(tex, tw, th, roof, glass) {
       const m = GFX.id === 'low' ? new THREE.MeshLambertMaterial({ map: tex }) : envMat({ map: tex, roughness: 0.88, metalness: 0 }, 0.9);
+      m.defaultAttributeValues = { aCut: [0, 0, 0, 0], aOff: [0, 0, 0, 0] };              // bâtiments intacts : attributs absents = 0
       m.customProgramCacheKey = () => ['facade', tw, th, glass, roof].join();
       m.onBeforeCompile = sh => {
-        sh.vertexShader = 'varying float vRoof;\nvarying float vBH;\nvarying float vSeed;\nvarying vec4 vRay;\n' + sh.vertexShader.replace('#include <uv_vertex>', `#include <uv_vertex>
+        sh.vertexShader = 'attribute vec4 aCut;\nattribute vec4 aOff;\nvarying float vCut;\nvarying float vRoof;\nvarying float vBH;\nvarying float vSeed;\nvarying vec4 vRay;\n' + sh.vertexShader.replace('#include <uv_vertex>', `#include <uv_vertex>
           #ifdef USE_INSTANCING
             vec3 bsc = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz));
-            vSeed = fract(sin(dot(instanceMatrix[3].xz, vec2(12.9898, 78.233))) * 43758.5453);
+            vSeed = fract(sin(dot(aCut.y > 0.5 ? aCut.zw : instanceMatrix[3].xz, vec2(12.9898, 78.233))) * 43758.5453);
           #else
             vec3 bsc = vec3(1.0); vSeed = 0.5;
           #endif
-          vRoof = step(0.5, abs(normal.y));
-          vBH = position.y * bsc.y;
+          // Bloc d'un bâtiment entamé (destruction) : aCut = hauteur dans le bâtiment, 1 + faces de coupe (bits −x +x −z +z), centre d'origine ; aOff = décalage des fenêtres
+          vec2 cO = vec2(0.0); vCut = 0.0;
+          if (aCut.y > 0.5) {
+            float cb = normal.x < -0.5 ? 1.0 : normal.x > 0.5 ? 2.0 : normal.z < -0.5 ? 4.0 : normal.z > 0.5 ? 8.0 : 0.0;
+            if (aCut.y > 16.5) vCut = 2.0; else if (cb > 0.0) vCut = mod(floor((aCut.y - 1.0) / cb + 0.001), 2.0);      // 2 = gravats
+            cO = vec2(normal.x > 0.5 ? aOff.w : normal.x < -0.5 ? aOff.z : normal.z > 0.5 ? aOff.x : aOff.y, aCut.x);
+          }
+          vRoof = max(min(vCut, 1.0), step(0.5, abs(normal.y)));
+          vBH = position.y * bsc.y + cO.y;
           #ifdef USE_INSTANCING
             mat4 bM = modelMatrix * instanceMatrix;
           #else
@@ -4079,8 +4087,8 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
           vec3 bV = (bM * vec4(position, 1.0)).xyz - cameraPosition;                             // rayon caméra → façade en repère du mur
           vec3 bL = vec3(dot(bV, normalize(bM[0].xyz)), dot(bV, normalize(bM[1].xyz)), dot(bV, normalize(bM[2].xyz)));
           vRay = vec4(normal.x > 0.5 ? -bL.z : normal.x < -0.5 ? bL.z : normal.z > 0.5 ? bL.x : -bL.x, bL.y, -dot(bL, normal), length(bV));
-          vUv = uv * (abs(normal.x) > 0.5 ? vec2(bsc.z, bsc.y) : vec2(bsc.x, bsc.y)) / vec2(${tw.toFixed(2)}, ${th.toFixed(2)});`);
-        sh.fragmentShader = `varying float vRoof;\nvarying float vBH;\nvarying float vSeed;\nvarying vec4 vRay;\nfloat fWin;
+          vUv = (uv * (abs(normal.x) > 0.5 ? vec2(bsc.z, bsc.y) : vec2(bsc.x, bsc.y)) + cO) / vec2(${tw.toFixed(2)}, ${th.toFixed(2)});`);
+        sh.fragmentShader = `varying float vCut;\nvarying float vRoof;\nvarying float vBH;\nvarying float vSeed;\nvarying vec4 vRay;\nfloat fWin;
           float fHash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
           // Pièce derrière la vitre : intersection du rayon avec une boîte d'une travée × un étage × 5 m (rend la couleur du mur touché)
           vec3 fRoom(vec2 uv, vec3 rd, float r) {
@@ -4099,6 +4107,11 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
             diffuseColor.rgb *= mix(1.0, 0.7 + 0.6 * fH, fWin);                                   // rideaux, reflets, teintes
             diffuseColor.rgb = mix(diffuseColor.rgb, vec3(${roof}) * (0.82 + 0.36 * vSeed), vRoof);
             diffuseColor.rgb *= mix(mix(0.6, 1.0, smoothstep(0.0, 7.0, vBH)), 1.0, vRoof);       // pied des murs
+            if (vCut > 0.5) {                                                                       // coupe : dalles et poteaux de béton, pièces sombres
+              vec2 cf = fract(vUv); float cs = max(step(0.88, cf.y), step(cf.x, 0.07)), cn = fHash(floor(vUv * 9.0));
+              if (vCut > 1.5) cs = 1.0;
+              diffuseColor.rgb = mix(vec3(0.075, 0.068, 0.06) * (0.6 + 0.8 * fHash(floor(vUv) + 3.0)), vec3(0.34, 0.32, 0.29) * (0.75 + 0.4 * cn), cs);
+            }
             diffuseColor.a = 1.0;`)
           .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
             {                                                                                       // fenêtres : allumées au hasard, chaudes ou froides
@@ -4220,7 +4233,7 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
       return !blockedForScenery(x, z, r * 0.6, true);
     }
     function buildCities() {
-      BLD.map.clear(); BLD.n = 0;
+      BLD.map.clear(); BLD.n = 0; DST.clear();
       if (!CITIES.length) return;
       cityMats();
       for (const c of CITIES) buildCity(c);
@@ -4230,7 +4243,7 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
       const ang = c.angle ?? R() * Math.PI / 2, ca = Math.cos(ang), sa = Math.sin(ang), dens = GFX.city;
       const W = (u, v) => [c.x + u * ca + v * sa, c.z - u * sa + v * ca];
       const L = { office: [], flat: [], roof: [], park: [], tree: [], lights: [], ground: [], units: [] }, RU = mulberry32(strHash(c.name) + 7);
-      let maxH = 10;
+      let maxH = 10; const ref = {}, all = [];                                         // ref : maillages instanciés de la ville (destruction)
       // Bâtiment : (u, v) centre dans la grille, w × d emprise, h hauteur ; plafonné sous les trouées d'approche
       const put = (cls, u, v, w, d, h, col, roof) => {
         const [x, z] = W(u, v);
@@ -4238,10 +4251,11 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
         if (h < 3) return false;
         L[cls].push([x, z, w, d, h, col]);
         if (roof) L.roof.push([x, z, w * 1.08, d * 1.08, roof, col, h]);
-        addFootprint(x, z, ca, sa, w / 2, d / 2, c.y + h + (roof || 0));
+        const bd = Object.assign(addFootprint(x, z, ca, sa, w / 2, d / 2, c.y + h + (roof || 0)), { base: c.y, h, ang, cls, i: L[cls].length - 1, ref, roof: roof ? { im: 'roof', i: L.roof.length - 1 } : null, units: [] }); all.push(bd);
         if (h > 110) L.lights.push(x, c.y + h + 1.5, z);
         if (!roof && h > 8) for (let k = 0, nu = 1 + Math.floor(RU() * (w > 25 ? 4 : 2)); k < nu; k++) {   // toit plat : équipements
           const ou = (RU() - 0.5) * w * 0.6, ov = (RU() - 0.5) * d * 0.6, [ux, uz] = W(u + ou, v + ov), sz = 2 + RU() * Math.min(6, w * 0.18);
+          bd.units.push({ im: 'units', i: L.units.length, x: ux, z: uz });
           L.units.push([ux, uz, sz, sz * (0.6 + RU() * 0.8), 1.2 + RU() * 2.2, ['#9a9ea3', '#b5b2aa', '#7f858c', '#c9c6be'][Math.floor(RU() * 4)], h]);
         }
         maxH = Math.max(maxH, h + (roof || 0));
@@ -4327,13 +4341,14 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
         const im = new THREE.InstancedMesh(geo.clone(), mat, list.length);
         list.forEach((e, i) => { fill(e); im.setMatrixAt(i, m4); if (e[5]) im.setColorAt(i, col.set(e[5])); });
         im.geometry.boundingSphere = sphere.clone();
-        im.castShadow = im.receiveShadow = true; im.instanceMatrix.needsUpdate = true; worldGroup.add(im);
+        im.castShadow = im.receiveShadow = true; im.instanceMatrix.needsUpdate = true; worldGroup.add(im); return im;
       };
-      inst(GEO.bldg, MAT.bldgOffice, L.office, e => m4.compose(pv.set(e[0], c.y, e[1]), q, sv.set(e[2], e[4], e[3])));
-      inst(GEO.bldg, MAT.bldgFlat, L.flat, e => m4.compose(pv.set(e[0], c.y, e[1]), q, sv.set(e[2], e[4], e[3])));
+      ref.office = inst(GEO.bldg, MAT.bldgOffice, L.office, e => m4.compose(pv.set(e[0], c.y, e[1]), q, sv.set(e[2], e[4], e[3])));
+      ref.flat = inst(GEO.bldg, MAT.bldgFlat, L.flat, e => m4.compose(pv.set(e[0], c.y, e[1]), q, sv.set(e[2], e[4], e[3])));
       const roofs = L.roof.map(e => [e[0], e[1], e[2], e[3], e[4], pick(ROOF), e[6]]);
-      inst(GEO.roof, MAT.roof, roofs, e => m4.compose(pv.set(e[0], c.y + e[6], e[1]), q, sv.set(e[2], e[4], e[3])));
-      inst(GEO.bldg, MAT.roofUnit, L.units, e => m4.compose(pv.set(e[0], c.y + e[6], e[1]), q, sv.set(e[2], e[4], e[3])));
+      ref.roof = inst(GEO.roof, MAT.roof, roofs, e => m4.compose(pv.set(e[0], c.y + e[6], e[1]), q, sv.set(e[2], e[4], e[3])));
+      ref.units = inst(GEO.bldg, MAT.roofUnit, L.units, e => m4.compose(pv.set(e[0], c.y + e[6], e[1]), q, sv.set(e[2], e[4], e[3])));
+      for (const b of all) { b.m0 = new THREE.Matrix4(); ref[b.cls].getMatrixAt(b.i, b.m0); }
       inst(GEO.parkTree, MAT.parkTree, L.tree, e => m4.compose(pv.set(e[0], c.y, e[1]), qd.setFromAxisAngle(WORLD_UP, e[3]), sv.setScalar(e[2])));
       if (L.lights.length) aidPoints(worldGroup, L.lights, MAT.aidPts, 0xff2a1a);
       c.count = L.office.length + L.flat.length;
@@ -6759,6 +6774,9 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
       WRK.fire = fuel * (sc > 0.22 ? 1 : 0.5); WRK.smokeK = 1;
       makeScorch(p, n, sc);
       spawnShards(Math.round(5 + 14 * sc));
+      DST.hit(p, 5 + AC.look.span * 0.35, 12 + sp * 0.5, WRK.v);
+      const tpl = PLANE_TPL.get(AC.look);
+      if (sc > 0.85 && tpl) { DST.shatter('av-' + AC.id, tpl, plane, _wi.copy(WRK.v).multiplyScalar(0.55), 9 + 6 * sc, 7, WRK.pieces); WRK.hidden.push([plane, true]); plane.visible = false; }   // choc violent : la cellule se disloque
     }
     // ── Démarrage du crash
     function crashStart() {
@@ -6771,6 +6789,7 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
       WRK.prevCam = S.cam; WRK.camAng = Math.atan2(camera.position.x - p.x, camera.position.z - p.z); WRK.camR0 = clamp(camera.position.distanceTo(p), 16, 40);
       plane.visible = true; charPlane(); shedParts(air || sp > 25);
       if (air) {                                                    // rupture en vol : l'épave tombe en brûlant, l'explosion viendra à l'impact
+        if (buildingAt(p.x, p.y - 1, p.z, 6)) { DST.hit(p, 6 + AC.look.span * 0.35, 20 + sp * 0.6, WRK.v); WRK.v.multiplyScalar(0.35); }      // dans un bâtiment : la façade cède
         WRK.fire = 0.85; spawnShards(12); fxSparks(p, WRK.v, 30, 1.2);
         FXG.fire.add(p.x, p.y + 1, p.z, 0, 1, 0, 0.35, 8, 22, [1, 0.95, 0.75], [1, 0.6, 0.2], 0.45, 0, 0);
         Snd.explosion(0.35); for (let i = 0; i < 6; i++) Snd.burst({ buf: 'white', type: 'bandpass', f: 500 + Math.random() * 2000, q: 3, vol: 0.25, d: 0.12, delay: i * 0.07 });
@@ -6820,8 +6839,8 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
         }
       }
     }
-    function debrisStep(h) {
-      for (const d of WRK.pieces) {
+    function debrisStep(h, list = WRK.pieces) {
+      for (const d of list) {
         if (d.rest || !d.o.visible) continue;
         d.v.y -= 9.8 * h; d.o.position.addScaledVector(d.v, h);
         const wl = d.w.length(); if (wl > 1e-4) { _wq.setFromAxisAngle(_wv.copy(d.w).divideScalar(wl), wl * h); d.o.quaternion.premultiply(_wq).normalize(); }
@@ -6854,6 +6873,280 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
       const r = WRK.ring;
       if (r && r.visible) { const u = r.userData; u.t += dt; const k = u.t / 0.75; if (k >= 1) r.visible = false; else { r.scale.setScalar(2 + u.max * k); r.material.opacity = 0.6 * (1 - k) * (1 - k); } }
     }
+    // ════════════════════════ Destruction procédurale ════════════════════════
+    // Bâtiments : au premier choc sérieux, l'instance est remplacée par une grille irrégulière de blocs (mêmes fenêtres, mêmes couleurs : rien ne
+    // change à l'œil tant que rien ne tombe). Les blocs trop abîmés se détachent ; ceux qui ne sont plus reliés au sol, ou dont l'étage porteur a
+    // cédé, tombent et écrasent les étages du dessous. Au sol ils se brisent et forment un tas de gravats.
+    // Avions et véhicules : modèle découpé en morceaux (cellules de Voronoï sur les triangles), gardé en cache par type.
+    // DST.hit(p, rayon, force, vitesse) est le seul point d'entrée pour les armes et les crashs. Visuel et collisions locaux : pas partagé en ligne.
+    const DST = (() => {
+      const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), TIER = { low: 0, medium: 1, high: 2, ultra: 3 }[GFX.id] ?? 1;
+      const CAP = [500, 900, 2400, 3600][TIER], DUST = [50, 80, 130, 170][TIER], PER = [48, 90, 180, 280][TIER], GR = [0.56, 0.53, 0.49], GR1 = [0.7, 0.68, 0.65];
+      let pools = {}, bodies = [], hurt = new Set(), pile = new Map(), sinks = [], fires = [], craters = null, frags = [], budget = 0, sndT = 0;
+      const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = V(), _s = V(), _o = V(), _l = V(), _c = new THREE.Color(), ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
+      const toL = (b, x, z, out) => { const dx = x - b.x, dz = z - b.z; return out.set(dx * b.ca - dz * b.sa, 0, dx * b.sa + dz * b.ca); };
+
+      // ── Réserve de blocs : un seul maillage instancié par type de façade
+      function pool(cls) {
+        let P = pools[cls]; if (P) return P;
+        const g = GEO.bldg.clone(), cut = new THREE.InstancedBufferAttribute(new Float32Array(CAP * 4), 4), off = new THREE.InstancedBufferAttribute(new Float32Array(CAP * 4), 4);
+        g.setAttribute('aCut', cut); g.setAttribute('aOff', off);
+        const im = new THREE.InstancedMesh(g, cls === 'office' ? MAT.bldgOffice : MAT.bldgFlat, CAP);
+        im.setColorAt(0, _c.set('#fff')); im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.frustumCulled = false; im.castShadow = im.receiveShadow = true; im.count = 0; worldGroup.add(im);
+        return pools[cls] = { im, cut, off, free: [], hi: 0 };
+      }
+      const room = P => P.free.length + CAP - P.hi;
+      function slot(P) { if (P.free.length) return P.free.pop(); if (P.hi < CAP) { P.im.count = P.hi + 1; return P.hi++; } return -1; }
+      // Libère au moins n places en retirant les plus anciens gravats immobiles
+      function makeRoom(P, n) {
+        for (let i = 0; i < bodies.length && room(P) < n; i++) { const d = bodies[i]; if (d.rest && d.P === P) { put(d.im, d.i, ZERO); P.free.push(d.i); d.dead = true; } }
+        if (bodies.some(d => d.dead)) bodies = bodies.filter(d => !d.dead);
+        return room(P) >= n;
+      }
+      function put(im, i, m) { im.setMatrixAt(i, m); im.instanceMatrix.needsUpdate = true; }
+      function paint(P, i, b, y0, mask, x0, x1, z0, z1, w, d, col) {
+        P.cut.setXYZW(i, y0, mask + 1, b.x, b.z); P.off.setXYZW(i, x0, w - x1, z0, d - z1); P.cut.needsUpdate = P.off.needsUpdate = true;
+        P.im.setColorAt(i, col); P.im.instanceColor.needsUpdate = true;
+      }
+
+      // ── Fracture : découpe irrégulière en nx × ny × nz blocs
+      function fracture(b) {
+        const w = b.hw * 2, d = b.hd * 2, h = b.h, P = pool(b.cls);
+        let nx = clamp(Math.round(w / 6), 2, 5), nz = clamp(Math.round(d / 6), 2, 5);
+        while (nx * nz * h / 13 > PER && nx + nz > 4) if (nx >= nz) nx--; else nz--;
+        const ny = clamp(Math.round(h / 4.5), 2, Math.max(2, Math.floor(PER / (nx * nz))));
+        if (!makeRoom(P, nx * ny * nz)) return false;
+        const cuts = (n, L) => { const a = [0]; for (let i = 1; i < n; i++) a.push(L * (i + (Math.random() - 0.5) * 0.45) / n); a.push(L); return a; };
+        const X = cuts(nx, w), Y = cuts(ny, h), Z = cuts(nz, d), col = new THREE.Color(), cells = []; b.ref[b.cls].getColorAt(b.i, col);
+        _q.setFromAxisAngle(WORLD_UP, b.ang);
+        for (let k = 0; k < ny; k++) for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+          const sx = X[i + 1] - X[i], sy = Y[k + 1] - Y[k], sz = Z[j + 1] - Z[j], u = (X[i] + X[i + 1]) / 2 - b.hw, v = (Z[j] + Z[j + 1]) / 2 - b.hd, n = slot(P);
+          const c = { i: n, a: i, j, k, u, v, y: Y[k], sx, sy, sz, ok: true, hp: Math.max(1, sx * sy * sz / 60) };
+          paint(P, n, b, Y[k], (i > 0 ? 1 : 0) | (i < nx - 1 ? 2 : 0) | (j > 0 ? 4 : 0) | (j < nz - 1 ? 8 : 0), X[i], X[i + 1], Z[j], Z[j + 1], w, d, col);
+          put(P.im, n, _m.compose(_p.set(b.x + u * b.ca + v * b.sa, b.base + Y[k], b.z - u * b.sa + v * b.ca), _q, _s.set(sx, sy, sz))); cells.push(c);
+        }
+        b.fr = { P, nx, ny, nz, X, Y, Z, cells, col, left: cells.length, check: 0, fall: V() };
+        put(b.ref[b.cls], b.i, ZERO); return true;
+      }
+      const at = (f, i, j, k) => f.cells[(k * f.nz + j) * f.nx + i];
+      const idx = (A, x) => { let i = 0; while (i < A.length - 2 && x > A[i + 1]) i++; return i; };
+
+      // ── Un bloc (ou un toit, un équipement) devient un corps libre
+      function free(b, P, im, i, x, y, z, q, sx, sy, sz, v, spin) {
+        const d = { b, P, im, i, p: V(x, y, z), q: q.clone(), s: V(sx, sy, sz), v: v.clone(), w: V(rnd(-1, 1), rnd(-0.5, 0.5), rnd(-1, 1)).multiplyScalar(spin), r: Math.min(sx, sy, sz) * 0.45, big: Math.max(sx, sy, sz), rest: false, on: false, t: 0 };
+        bodies.push(d); return d;
+      }
+      function drop(b, c, v, spin = 0.6) {
+        if (!c.ok) return; const f = b.fr; c.ok = false; f.left--; f.check = f.check || 0.12;
+        _q.setFromAxisAngle(WORLD_UP, b.ang);
+        free(b, f.P, f.P.im, c.i, b.x + c.u * b.ca + c.v * b.sa, b.base + c.y + c.sy / 2, b.z - c.u * b.sa + c.v * b.ca, _q, c.sx, c.sy, c.sz, v, spin);
+        f.P.cut.setY(c.i, 16); f.P.cut.needsUpdate = true;                                            // hors du mur : le béton se voit de tous les côtés
+        if (c.k === f.ny - 1) for (const n of b.units || []) if (!n.gone) { toL(b, n.x, n.z, _l); if (Math.abs(_l.x - c.u) < c.sx / 2 + 0.5 && Math.abs(_l.z - c.v) < c.sz / 2 + 0.5) loose(b, n, v); }
+        for (const [q, w] of [[-1, 2], [1, 1]]) { const n = c.a + q >= 0 && c.a + q < f.nx && at(f, c.a + q, c.j, c.k); if (n && n.ok) bare(f, n, w); }     // cloisons mises à nu chez les voisins
+        for (const [q, w] of [[-1, 8], [1, 4]]) { const n = c.j + q >= 0 && c.j + q < f.nz && at(f, c.a, c.j + q, c.k); if (n && n.ok) bare(f, n, w); }
+      }
+      const bare = (f, c, bit) => { const m = f.P.cut.getY(c.i) - 1; if (!(m & bit)) { f.P.cut.setY(c.i, (m | bit) + 1); f.P.cut.needsUpdate = true; } };
+      // Toit ou équipement : l'instance d'origine est animée sur place
+      function loose(b, n, v) {
+        n.gone = true; const im = b.ref[n.im]; im.getMatrixAt(n.i, _m); n.m = _m.clone(); _m.decompose(_p, _q, _s);
+        free(b, null, im, n.i, _p.x, _p.y + _s.y / 2, _p.z, _q, _s.x, _s.y, _s.z, _o.copy(v).add(_l.set(rnd(-1, 1), rnd(0, 2), rnd(-1, 1))), 0.5);
+      }
+
+      // ── Stabilité : liaison au sol, puis étages porteurs trop entamés
+      function stable(b) {
+        const f = b.fr, seen = new Uint8Array(f.cells.length), st = [], N = f.nx * f.nz;
+        f.cells.forEach((c, i) => { if (c.ok && c.k === 0) { seen[i] = 1; st.push(c); } });
+        while (st.length) { const c = st.pop(); for (const [x, y, z] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) {
+          const i = c.a + x, j = c.j + z, k = c.k + y; if (i < 0 || j < 0 || k < 0 || i >= f.nx || j >= f.nz || k >= f.ny) continue;
+          const n = (k * f.nz + j) * f.nx + i, e = f.cells[n]; if (e.ok && !seen[n]) { seen[n] = 1; st.push(e); } } }
+        let weak = -1, mu = 0, mv = 0;
+        for (let k = 0; k < f.ny && weak < 0; k++) { let n = 0, u = 0, v = 0, up = 0; for (const c of f.cells) if (c.ok) { if (c.k === k) { n++; u += c.u; v += c.v; } else if (c.k > k) up++; } if (up && n / N < 0.42) { weak = k; mu = n ? -u / n : 0; mv = n ? -v / n : 0; } }
+        const out = f.cells.filter((c, i) => c.ok && (!seen[i] || (weak >= 0 && c.k >= weak))); if (!out.length) return;
+        if (out.length > 5) {                                                                        // pan entier : bascule du côté qui a cédé
+          const L = Math.hypot(mu, mv) || 1, y0 = weak >= 0 ? f.Y[weak] : out[0].y, top = b.top - b.base - y0;
+          Snd.explosion(clamp(top / 60, 0.25, 1) * near(b.x, b.z)); cloud(b, b.base + y0, DUST * 0.35); cloud(b, b.base + 1, DUST * 0.35);
+          for (const c of out) { const k = (c.y - y0) * 0.075, u = mu / L * k, v = mv / L * k; drop(b, c, _o.set(u * b.ca + v * b.sa + rnd(-0.4, 0.4), -rnd(0, 1.5), -u * b.sa + v * b.ca + rnd(-0.4, 0.4)), 0.25); }
+        } else for (const c of out) drop(b, c, _o.set(rnd(-0.6, 0.6), 0, rnd(-0.6, 0.6)));
+      }
+      function settle(b) {                                                                            // après chaque étape : sommet, toit, gravats posés sur l'étage
+        const f = b.fr; let top = -1e9, n = 0; for (const c of f.cells) if (c.ok) { top = Math.max(top, b.base + c.y + c.sy); if (c.k === f.ny - 1) n++; }
+        if (b.roof && !b.roof.gone) { if (n < f.nx * f.nz * 0.6) loose(b, b.roof, _p.set(0, 0, 0)); else top = b.top0; }
+        b.top = top; for (const d of bodies) if (d.b === b && d.on) { d.on = d.rest = false; }
+      }
+      const near = (x, z) => clamp(1.3 / (1 + Math.hypot(camera.position.x - x, camera.position.z - z) / 450), 0.04, 1);
+      function dust(x, y, z, size, n, sp = 4) {
+        for (let i = 0; i < n && budget > 0; i++) { budget--; const a = Math.random() * 6.283, v = rnd(0.3, 1) * sp; FXG.smoke.add(x + Math.cos(a) * size * 0.3, y, z + Math.sin(a) * size * 0.3, Math.cos(a) * v, rnd(0.4, 2.2), Math.sin(a) * v, rnd(5, 12), size * 0.8, size * rnd(2.6, 4.6), GR, GR1, 0.72, 0.9, 0.35); }
+      }
+      function cloud(b, y, n) { for (let i = 0; i < n; i++) { const u = rnd(-b.hw, b.hw), v = rnd(-b.hd, b.hd); dust(b.x + u * b.ca + v * b.sa, y + rnd(0, 6), b.z - u * b.sa + v * b.ca, clamp(b.hw, 4, 12), 1, 16); } }
+
+      // ── Effondrement simple quand la réserve de blocs est pleine : le bâtiment s'enfonce dans sa poussière
+      function sink(b) { b.gone = true; b.top = -1e9; const g = [[b.cls, b.i], ...(b.roof ? [[b.roof.im, b.roof.i]] : []), ...(b.units || []).map(n => [n.im, n.i])].map(([k, i]) => { b.ref[k].getMatrixAt(i, _m); return { k, i, m: _m.clone() }; }); b.sunk = g; sinks.push({ b, t: 0 }); }
+
+      function around(p, R) {
+        const out = new Set(), C = BLD.cell; for (let j = Math.floor((p.z - R) / C); j <= Math.floor((p.z + R) / C); j++) for (let i = Math.floor((p.x - R) / C); i <= Math.floor((p.x + R) / C); i++) for (const b of BLD.map.get(i + ',' + j) || []) out.add(b);
+        return out;
+      }
+      const box = (p, c, b) => { toL(b, p.x, p.z, _l); return Math.hypot(Math.max(0, Math.abs(_l.x - c.u) - c.sx / 2), Math.max(0, Math.abs(_l.z - c.v) - c.sz / 2), Math.max(0, Math.abs(p.y - b.base - c.y - c.sy / 2) - c.sy / 2)); };
+      // Choc en p : rayon R (m), force au centre, vitesse éventuelle du projectile. Renvoie le nombre de blocs détachés.
+      function hit(p, R, force, vel) {
+        if (!BLD.n) return 0; let n = 0; fxInit(); budget = Math.max(budget, DUST / 2);
+        for (const b of around(p, R)) {
+          if (b.gone || !b.ref || p.y - R > b.top) continue;
+          toL(b, p.x, p.z, _l); const d0 = Math.hypot(Math.max(0, Math.abs(_l.x) - b.hw), Math.max(0, Math.abs(_l.z) - b.hd), Math.max(0, p.y - b.top)); if (d0 >= R) continue;
+          hurt.add(b);
+          if (!b.fr) { b.dmg = (b.dmg || 0) + force * (1 - d0 / R); if (b.dmg < 2) continue; if (!fracture(b)) { if (b.dmg > 20) sink(b); continue; } }
+          const f = b.fr;
+          for (const c of f.cells) {
+            if (!c.ok) continue; const d = box(p, c, b); if (d >= R) continue;
+            c.hp -= force * (1 - d / R); if (c.hp > 0) continue;
+            _o.set(b.x + c.u * b.ca + c.v * b.sa - p.x, b.base + c.y + c.sy / 2 - p.y, b.z - c.u * b.sa + c.v * b.ca - p.z).normalize().multiplyScalar(Math.min(16, force * 0.25) * (1 - d / R)); _o.y += Math.min(5, force * 0.06);
+            if (vel) _o.addScaledVector(vel, 0.09);
+            drop(b, c, _o, 1.6); n++; if (n < 14) dust(p.x, p.y, p.z, clamp(c.sx, 2, 8), 1, 7);
+          }
+          if (n && b.roof && !b.roof.gone && p.y > b.base + b.h - 2) loose(b, b.roof, _o.set(rnd(-3, 3), 5, rnd(-3, 3)));
+        }
+        if (n && force > 20) { fires.push({ p: p.clone(), t: 22, a: 0 }); if (fires.length > 5) fires.shift(); }
+        return n;
+      }
+
+      // ── Corps libres : chute, écrasement des étages, bris au sol, tas de gravats
+      const pk = (x, z) => Math.floor(x / 3) + ',' + Math.floor(z / 3);
+      function floorOf(d) {                                                                           // sommet du bloc encore debout sous le corps
+        const b = d.b, f = b && b.fr; if (!f || !f.left) return null; toL(b, d.p.x, d.p.z, _l); if (Math.abs(_l.x) > b.hw || Math.abs(_l.z) > b.hd) return null;
+        const i = idx(f.X, _l.x + b.hw), j = idx(f.Z, _l.z + b.hd); for (let k = f.ny - 1; k >= 0; k--) { const c = at(f, i, j, k); if (c.ok && b.base + c.y + c.sy / 2 < d.p.y) return c; } return null;
+      }
+      function smash(d, sp) {
+        const near2 = d.p.distanceToSquared(camera.position) < 4e6; if (near2) dust(d.p.x, d.p.y, d.p.z, clamp(d.big, 1.5, 9), d.big > 4 ? 2 : 1, 3 + sp * 0.3);
+        if (sndT <= 0) { sndT = 0.06; Snd.burst({ buf: 'brown', f: 260 + Math.random() * 300, vol: 0.5 * near(d.p.x, d.p.z), d: 0.25 + d.big * 0.03 }); }
+        if (d.big > 2.2 && sp > 6 && d.P) {                                                         // se brise en 2 ou 3 morceaux
+          const n = d.big > 5 ? 3 : d.big > 3.5 ? 2 : 1, s0 = d.s.clone(); d.s.multiply(_s.set(rnd(0.4, 0.65), rnd(0.18, 0.4), rnd(0.4, 0.65)));
+          if (Math.random() < 0.6) { d.P.cut.setY(d.i, 17); d.P.cut.needsUpdate = true; }
+          for (let q = 0; q < n && room(d.P) > 0; q++) {
+            const i = slot(d.P), P = d.P; P.cut.setXYZW(i, 0, 17, d.b.x, d.b.z); P.off.setXYZW(i, 0, 0, 0, 0); P.im.setColorAt(i, d.b.fr ? d.b.fr.col : _c.set('#ccc')); P.im.instanceColor.needsUpdate = true;
+            const e = free(d.b, P, P.im, i, d.p.x + rnd(-0.4, 0.4) * s0.x, d.p.y + 0.3, d.p.z + rnd(-0.4, 0.4) * s0.z, d.q, s0.x * rnd(0.2, 0.5), s0.y * rnd(0.1, 0.3), s0.z * rnd(0.2, 0.5), _o.set(d.v.x + rnd(-4, 4), rnd(1, 4), d.v.z + rnd(-4, 4)), 3); e.loose = true;
+          }
+          d.big = Math.max(d.s.x, d.s.y, d.s.z); d.r = Math.min(d.s.x, d.s.y, d.s.z) * 0.45;
+        }
+      }
+      function step(d, h) {
+        d.t += h; d.v.y -= 9.8 * h; d.p.addScaledVector(d.v, h); const wl = d.w.length(); if (wl > 1e-3) { _q.setFromAxisAngle(_l.copy(d.w).divideScalar(wl), wl * h); d.q.premultiply(_q).normalize(); }
+        const c = d.v.y < 0 ? floorOf(d) : null;
+        if (c) {
+          const y = d.b.base + c.y + c.sy + d.r;
+          if (d.p.y < y) {
+            const sp = -d.v.y;
+            if (sp > 8 && d.s.x * d.s.y * d.s.z > c.sx * c.sy * c.sz * 0.3) { c.hp -= sp * 0.5 * Math.max(1, c.hp * 0.12); if (c.hp <= 0) { drop(d.b, c, _o.copy(d.v).multiplyScalar(0.55), 0.5); d.v.multiplyScalar(0.8); return; } }
+            d.p.y = y; if (sp > 5) smash(d, sp); d.v.y = sp > 3 ? sp * 0.15 : 0; toL(d.b, d.p.x, d.p.z, _l); const L = Math.hypot(_l.x, _l.z) || 1, k = sp * 0.12;      // glisse vers le bord
+            d.v.x = d.v.x * 0.6 + (_l.x * d.b.ca + _l.z * d.b.sa) / L * k; d.v.z = d.v.z * 0.6 + (-_l.x * d.b.sa + _l.z * d.b.ca) / L * k; d.w.multiplyScalar(0.6);
+            if (d.v.lengthSq() < 0.3) { d.rest = d.on = true; } return;
+          }
+        }
+        const sf = surfaceAt(d.p.x, d.p.z), wet = sf.water && !sf.deck; if (d.p.y > sf.y + 8 + d.r) return;
+        if (wet) { if (d.p.y < sf.y) { if (!d.wet) { d.wet = true; fxSplash(d.p, 0.4, 6); } d.v.multiplyScalar(Math.exp(-3 * h)); d.v.y = Math.min(d.v.y, -1); if (d.p.y < sf.y - 6) { d.rest = true; d.s.setScalar(0); } } return; }
+        const key = pk(d.p.x, d.p.z), y = sf.y + (pile.get(key) || 0) + d.r; if (d.p.y >= y) return;
+        const sp = -d.v.y; d.p.y = y;
+        if (sp > 3.5) { smash(d, sp); d.v.y = Math.min(3, sp * 0.18); d.v.x = d.v.x * 0.6 + rnd(-1, 1) * Math.min(4, sp * 0.12); d.v.z = d.v.z * 0.6 + rnd(-1, 1) * Math.min(4, sp * 0.12); d.w.multiplyScalar(0.7).add(_l.set(rnd(-1, 1), 0, rnd(-1, 1))); return; }
+        d.v.y = 0; const k = Math.max(0, 1 - 6 * h); d.v.x *= k; d.v.z *= k; d.w.multiplyScalar(Math.max(0, 1 - 7 * h));
+        if (d.v.lengthSq() < 0.15 && d.w.lengthSq() < 0.05) { d.rest = true; pile.set(key, Math.min(3.5, (pile.get(key) || 0) + d.s.x * d.s.y * d.s.z / 9 * 0.3)); }
+      }
+
+      // ── Découpe d'un modèle : triangles répartis entre n germes ; un maillage par livrée, le reste en couleurs par sommet
+      const FC = new Map();
+      function cutModel(key, root, n) {
+        if (FC.has(key)) return FC.get(key);
+        root.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(root.matrixWorld).invert(), bb = new THREE.Box3(), src = [], M = new THREE.Matrix4(), NM = new THREE.Matrix3(), a = V(), g3 = V();
+        (function walk(o) {
+          if (!o.visible || /^(gear|prop|disc|blades|ail|flap|elev|rud|rud2|flame|pilot|noz)$/.test(o.userData.part || '')) return;
+          if (o.isMesh && !o.isInstancedMesh && o.material && !Array.isArray(o.material) && !o.material.transparent && o.geometry.attributes.position && o.geometry.attributes.normal) { src.push(o); o.geometry.computeBoundingBox(); bb.union(o.geometry.boundingBox.clone().applyMatrix4(M.multiplyMatrices(inv, o.matrixWorld))); }
+          o.children.forEach(walk);
+        })(root);
+        if (!src.length) { FC.set(key, []); return []; }
+        const R = mulberry32(strHash(key)), z = bb.getSize(V()), ctr = bb.getCenter(V()), seeds = [];
+        for (let i = 0; i < n; i++) seeds.push(V(ctr.x + (R() - 0.5) * z.x * 0.85, ctr.y + (R() - 0.5) * z.y * 0.7, ctr.z + ((i + 0.5) / n - 0.5) * z.z));
+        const P = seeds.map(() => new Map());
+        for (const o of src) {
+          const G = o.geometry, p = G.attributes.position, nr = G.attributes.normal, uv = G.attributes.uv, vc = G.attributes.color, ix = G.index, mat = o.material, key2 = mat.map && uv ? mat : null, N = ix ? ix.count : p.count;
+          M.multiplyMatrices(inv, o.matrixWorld); NM.getNormalMatrix(M); const cc = mat.color || _c.set('#888');
+          for (let t = 0; t + 2 < N; t += 3) {
+            const id = [0, 1, 2].map(q => ix ? ix.getX(t + q) : t + q), v = id.map(i => V().fromBufferAttribute(p, i).applyMatrix4(M)); g3.copy(v[0]).add(v[1]).add(v[2]).divideScalar(3);
+            let best = 0, bd = 1e9; seeds.forEach((s, i) => { const d = s.distanceToSquared(g3); if (d < bd) { bd = d; best = i; } });
+            let B = P[best].get(key2); if (!B) P[best].set(key2, B = { p: [], n: [], u: [], c: [] });
+            id.forEach((i, q) => { B.p.push(v[q].x, v[q].y, v[q].z); a.fromBufferAttribute(nr, i).applyMatrix3(NM).normalize(); B.n.push(a.x, a.y, a.z); if (key2) B.u.push(uv.getX(i), uv.getY(i)); else { const k = 0.5; B.c.push(cc.r * k * (vc ? vc.getX(i) : 1), cc.g * k * (vc ? vc.getY(i) : 1), cc.b * k * (vc ? vc.getZ(i) : 1)); } });
+          }
+        }
+        const skins = new Map(), bare = MAT.fragBare, out = [];
+        for (const m of P) {
+          let sx = 0, sy = 0, sz = 0, k = 0; for (const B of m.values()) for (let i = 0; i < B.p.length; i += 3) { sx += B.p[i]; sy += B.p[i + 1]; sz += B.p[i + 2]; k++; }
+          if (k < 30) continue; const c = V(sx / k, sy / k, sz / k), parts = []; let r = 0;
+          for (const [mat, B] of m) {
+            for (let i = 0; i < B.p.length; i += 3) { B.p[i] -= c.x; B.p[i + 1] -= c.y; B.p[i + 2] -= c.z; r = Math.max(r, Math.abs(B.p[i + 1])); }
+            const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(B.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(B.n, 3)); if (mat) g.setAttribute('uv', new THREE.Float32BufferAttribute(B.u, 2)); else g.setAttribute('color', new THREE.Float32BufferAttribute(B.c, 3));
+            if (mat && !skins.has(mat)) skins.set(mat, new THREE.MeshStandardMaterial({ map: mat.map, color: new THREE.Color(0.42, 0.4, 0.38), roughness: 0.8, metalness: 0.2, side: THREE.DoubleSide }));
+            parts.push([g, mat ? skins.get(mat) : bare]);
+          }
+          out.push({ c, parts, r: Math.min(1, r * 0.6) });
+        }
+        FC.set(key, out); return out;
+      }
+      // Fait voler un modèle en éclats ; list = où ranger les morceaux (débris de crash du joueur, ou débris libres)
+      function shatter(key, model, root, v, pow, n, list = frags) {
+        const L = cutModel(key, model, n);
+        for (const f of L) {
+          const o = new THREE.Group(); for (const [g, m] of f.parts) { const e = new THREE.Mesh(g, m); e.castShadow = true; o.add(e); }
+          o.quaternion.copy(root.quaternion); o.position.copy(f.c).applyQuaternion(root.quaternion).add(root.position); scene.add(o);
+          _o.copy(f.c).applyQuaternion(root.quaternion).normalize().multiplyScalar(rnd(0.4, 1) * pow);
+          list.push({ o, v: V(v.x + _o.x + rnd(-2, 2), v.y + Math.max(0, _o.y) + rnd(0.2, 0.6) * pow, v.z + _o.z + rnd(-2, 2)), w: V(rnd(-3, 3), rnd(-3, 3), rnd(-3, 3)), r: Math.max(0.15, f.r), rest: false, burn: Math.random() < 0.6 ? rnd(5, 12) : 0, shard: true });
+        }
+        while (frags.length > 70) scene.remove(frags.shift().o);
+        return L.length;
+      }
+
+      // ── Traces d'impact au sol (40 au plus, les plus anciennes remplacées)
+      function crater(p, size) {
+        const s = surfaceAt(p.x, p.z), y = s.y; if (s.water || s.deck || p.y > y + 5) return;
+        if (!craters) {
+          if (!MAT.crater) {
+            const t = canvasTex(128, (g, n) => { g.clearRect(0, 0, n, n); for (let i = 0; i < 26; i++) { const a = i * 2.4, r = Math.random() * 14, x = n / 2 + Math.cos(a) * r, z = n / 2 + Math.sin(a) * r, R = 16 + Math.random() * 26, q = g.createRadialGradient(x, z, 0, x, z, R); q.addColorStop(0, 'rgba(18,13,9,.3)'); q.addColorStop(1, 'rgba(18,13,9,0)'); g.fillStyle = q; g.fillRect(0, 0, n, n); }
+              g.strokeStyle = 'rgba(20,15,10,.5)'; for (let i = 0; i < 30; i++) { const a = Math.random() * 6.283, r = 20 + Math.random() * 40; g.lineWidth = 1 + Math.random() * 2; g.beginPath(); g.moveTo(n / 2 + Math.cos(a) * 12, n / 2 + Math.sin(a) * 12); g.lineTo(n / 2 + Math.cos(a) * r, n / 2 + Math.sin(a) * r); g.stroke(); } });
+            MAT.crater = new THREE.MeshLambertMaterial({ map: t, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }); GEO.crater = new THREE.PlaneGeometry(1, 1);
+          }
+          craters = new THREE.InstancedMesh(GEO.crater, MAT.crater, 40); craters.count = 0; craters.n = 0; craters.frustumCulled = false; craters.receiveShadow = true; worldGroup.add(craters);
+        }
+        const g = [0, 0]; terrainGrad(p.x, p.z, g); _o.set(-g[0], 1, -g[1]).normalize(); _q.setFromUnitVectors(_l.set(0, 0, 1), _o);
+        put(craters, craters.n % 40, _m.compose(_p.set(p.x, y, p.z).addScaledVector(_o, 0.15), _q, _s.set(size, size, 1))); craters.n++; craters.count = Math.min(40, craters.n);
+      }
+
+      function tick(dt) {
+        budget = Math.min(DUST, budget + dt * DUST * 2); sndT -= dt; if (!bodies.length && !hurt.size && !frags.length && !sinks.length && !fires.length) return;
+        for (const b of hurt) if (b.fr && b.fr.check > 0 && (b.fr.check -= dt) <= 0) { b.fr.check = 0; stable(b); settle(b); }
+        let left = Math.min(dt, 0.1); while (left > 1e-4) { const h = Math.min(left, 1 / 40); for (let i = 0, n = bodies.length; i < n; i++) if (!bodies[i].rest) { bodies[i].mv = true; step(bodies[i], h); } debrisStep(h, frags); left -= h; }
+        for (const d of bodies) if (d.mv) { d.mv = false; put(d.im, d.i, _m.compose(_p.set(0, -d.s.y / 2, 0).applyQuaternion(d.q).add(d.p), d.q, d.s)); }
+        for (let i = sinks.length - 1; i >= 0; i--) { const s = sinks[i], b = s.b, H = b.top0 - b.base; s.t += dt; const y = Math.min(H + 1, 4.9 * s.t * s.t); for (const g of b.sunk) { _m.copy(g.m); _m.elements[13] -= y; put(b.ref[g.k], g.i, y > H ? ZERO : _m); } cloud(b, b.base + 1, 1); if (y > H) sinks.splice(i, 1); }
+        for (let i = fires.length - 1; i >= 0; i--) { const f = fires[i]; f.t -= dt; f.a += dt * 9; if (f.t <= 0) { fires.splice(i, 1); continue; } while (f.a > 1) { f.a--; const k = Math.min(1, f.t / 8), g = groundAt(f.p.x, f.p.z), y = buildingAt(f.p.x, f.p.y, f.p.z, 2) ? f.p.y : (f.p.y = Math.max(g + 1, f.p.y - 0.6)); FXG.smoke.add(f.p.x + rnd(-2, 2), y + 1, f.p.z + rnd(-2, 2), rnd(-0.6, 0.6), rnd(2, 4), rnd(-0.6, 0.6), rnd(5, 9), 2, rnd(8, 15), [0.08, 0.075, 0.07], GR, 0.6 * k, 0.4, 1.6); if (Math.random() < 0.6 * k) FXG.fire.add(f.p.x + rnd(-2, 2), y, f.p.z + rnd(-2, 2), 0, rnd(1, 3), 0, rnd(0.4, 1), rnd(1.5, 3), 0.6, [1, 0.72, 0.32], [0.85, 0.22, 0.04], 0.8, 1, 3); } }
+      }
+      const wipe = () => { for (const f of frags) scene.remove(f.o); frags = []; bodies = []; sinks = []; fires = []; pile.clear(); hurt.clear(); };
+      // Shaders des morceaux compilés pendant le chargement (deux triangles invisibles) : sinon la première explosion fige l'image
+      function warm() {
+        fxInit();
+        if (!MAT.fragBare) {
+          MAT.fragBare = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0.2, side: THREE.DoubleSide });
+          MAT.fragSkin = new THREE.MeshStandardMaterial({ map: canvasTex(8, (g, n) => { g.fillStyle = '#888'; g.fillRect(0, 0, n, n); }), roughness: 0.8, metalness: 0.2, side: THREE.DoubleSide });
+        }
+        for (const m of [MAT.fragBare, MAT.fragSkin]) { const g = new THREE.PlaneGeometry(1, 1); g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(12).fill(1), 3)); const o = new THREE.Mesh(g, m); o.scale.setScalar(1e-5); o.position.y = -500; o.frustumCulled = false; worldGroup.add(o); }
+      }
+      function clear() { wipe(); pools = {}; craters = null; warm(); }                                       // changement de carte : maillages déjà libérés avec worldGroup
+      function repair() {                                                                             // début de mission : ville intacte
+        for (const b of hurt) {
+          if (b.fr) put(b.ref[b.cls], b.i, b.m0); for (const n of [b.roof, ...(b.units || [])]) if (n && n.gone) { put(b.ref[n.im], n.i, n.m); n.gone = false; }
+          for (const g of b.sunk || []) put(b.ref[g.k], g.i, g.m); b.fr = b.sunk = null; b.gone = false; b.dmg = 0; b.top = b.top0;
+        }
+        wipe(); for (const P of Object.values(pools)) { P.im.count = P.hi = 0; P.free = []; } if (craters) craters.count = craters.n = 0;
+      }
+      // Collision avec un bâtiment entamé : seulement les blocs encore debout
+      function solid(b, u, y, v, pad) { for (const c of b.fr.cells) if (c.ok && Math.abs(u - c.u) < c.sx / 2 + pad && Math.abs(v - c.v) < c.sz / 2 + pad && y > b.base + c.y - pad && y < b.base + c.y + c.sy + pad * 0.4) return true; return !!b.roof && !b.roof.gone && y > b.base + b.h; }
+      return { hit, shatter, crater, tick, clear, repair, solid, cutModel, stat: () => ({ bodies: bodies.length, moving: bodies.filter(d => !d.rest).length, hurt: hurt.size, frags: frags.length, sinks: sinks.length, pools: Object.fromEntries(Object.entries(pools).map(([k, P]) => [k, P.hi - P.free.length])) }), CAP };
+    })();
+
     function crashTick(dt) {
       if (!CRASHFX.active) return;
       let left = Math.min(dt, 0.1);
@@ -6866,7 +7159,9 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
       if (camera.near !== 0.5) { camera.near = 0.5; camera.updateProjectionMatrix(); }
       const r = clamp(WRK.camR0 + WRK.camT * 1.6, 18, 64), hgt = 6 + Math.min(11, WRK.camT * 0.9);
       cAim.set(p.x + Math.sin(WRK.camAng) * r, p.y + hgt, p.z + Math.cos(WRK.camAng) * r);
+      for (let i = 0; i < 4; i++) { const b = buildingAt(cAim.x, cAim.y, cAim.z, 5); if (!b) break; cAim.y = Math.max(b.top + 7, cAim.y + 4); }      // jamais à l'intérieur d'un immeuble voisin
       camera.position.lerp(cAim, snapCamera ? 1 : 1 - Math.exp(-dt * 1.7)); camFloor(camera.position);
+      { const b = buildingAt(camera.position.x, camera.position.y, camera.position.z, 1.5); if (b && b.top < p.y + 90) camera.position.y = b.top + 4; }
       camera.up.set(0, 1, 0); camera.lookAt(cLook.set(p.x, p.y + 1.5, p.z));
       if (WRK.shake > 0.01) { const k = WRK.shake * 0.55; camera.rotateX(rnd(-k, k) * 0.04); camera.rotateY(rnd(-k, k) * 0.04); camera.position.y += rnd(-k, k) * 0.4; }
       setFov(55, dt, snapCamera);
@@ -8383,6 +8678,7 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
       if (CRASHFX.active && !S.userPaused && !S.adPaused && !portraitBlocked()) {   // l'épave et l'incendie continuent derrière le panneau « Crash »
         crashTick(dt); physPrevPos.copy(plane.position); physPrevQuat.copy(plane.quaternion); physAcc = 0;
       }
+      if (!S.userPaused && !S.adPaused && (!S.paused || S.crashed)) DST.tick(dt);
       fxUpdate(S.userPaused || S.adPaused ? 0 : dt);
       if (!S.paused) {
         if (RP.active) {                                     // rejeu : la pose vient de l'enregistrement, pas de la physique
@@ -9569,7 +9865,7 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
         e.smokeT = (e.smokeT || 0) - dt;
         if (e.smokeT <= 0) { puff(e.pos, 0x333333, 2.2, 2); e.smokeT = 0.05; }
         if (e.pos.y < groundAt(e.pos.x, e.pos.z) + 1) {
-          explode(e.pos.clone()); scene.remove(e.mesh); e.falling = false;
+          explode(e.pos.clone()); DST.shatter('en-' + e.label, e.mesh, e.mesh, _d.copy(e.fallV).multiplyScalar(0.4).setY(4), 10, 7); DST.hit(e.pos, 9, 40, e.fallV); scene.remove(e.mesh); e.falling = false;
           CB.smokes.push({ pos: e.pos.clone(), t: 15, k: 0 });
         }
       }
@@ -9599,7 +9895,9 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
               if (segHit(prev, b.m.position, center(e), e.r)) { damageEnemy(e, b.dmg * e.gunK, b.m.position); CB.hits++; CB.hitFlash = 0.15; hit = true; break; }
             }
           } else if (!S.crashed && segHit(prev, b.m.position, plane.position, 6)) { damagePlayer(b.dmg); hit = true; }
-          if (!hit && (b.m.position.y < groundAt(b.m.position.x, b.m.position.z) || (b.owner === 'player' && buildingAt(b.m.position.x, b.m.position.y, b.m.position.z)))) { spark(b.m.position, 0xc9b28a); hit = true; }
+          const wall = !hit && b.owner === 'player' && buildingAt(b.m.position.x, b.m.position.y, b.m.position.z);
+          if (wall) DST.hit(b.m.position, 1.6, b.dmg * 0.06, b.v);
+          if (!hit && (wall || b.m.position.y < groundAt(b.m.position.x, b.m.position.z))) { spark(b.m.position, 0xc9b28a); hit = true; }
           if (hit || b.life <= 0) { scene.remove(b.m); CB.bullets.splice(i, 1); }
         }
       }
@@ -9643,7 +9941,7 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
           }
           if (pos.y < groundAt(pos.x, pos.z) || (mis.owner === 'player' && mis.arm <= 0 && buildingAt(pos.x, pos.y, pos.z))) {
             boom = true;
-            if (mis.owner === 'player') { if (!surfaceAt(pos.x, pos.z).water) explode(pos.clone()); Snd.boom(); }
+            if (mis.owner === 'player') { if (!surfaceAt(pos.x, pos.z).water) explode(pos.clone()); DST.hit(pos, 10, 48, mis.dir); DST.crater(pos, rnd(10, 14)); Snd.boom(); }
           }
           if (boom && mis.owner === 'player') {
             for (const e of CB.enemies) {
@@ -9737,6 +10035,7 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
         const wet = surfaceAt(p.x, p.z).water;
         for (let k = 0; k < 14; k++) puff(_c.copy(p).add(_d.set(rnd(-8, 8), rnd(0, 10), rnd(-8, 8))), wet ? 0xeef4f8 : k < 6 ? 0xff8a2a : 0x4a4038, rnd(4, 8), rnd(0.8, 1.8));
         if (!wet) { explode(p.clone()); CB.smokes.push({ pos: p.clone(), t: 6, k: 0 }); }
+        DST.hit(p, 17, 90); DST.crater(p, rnd(20, 27));
         Snd.boom();
         for (const e of CB.enemies) {
           if (!e.alive || e.air) continue;
@@ -9769,7 +10068,10 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
         Snd.boom();
         CB.score += e.value; CB.kills++;
         toast(`${e.label}${suffix} · +${e.value}`, 'ok');
-        if (e.air) { e.falling = true; e.fallV = e.fwd.clone().multiplyScalar(e.speed * 0.6); }
+        if (e.air) {
+          e.falling = true; e.fallV = e.fwd.clone().multiplyScalar(e.speed * 0.6);
+          if (Math.random() < 0.55 && DST.shatter('en-' + e.label, e.mesh, e.mesh, e.fallV, 14, 7)) { e.falling = false; e.mesh.visible = false; }      // une fois sur deux : dislocation en vol
+        } else if (e.kind !== 'inf' && DST.shatter('en-' + e.label, e.mesh, e.mesh, _d.set(0, 1, 0), e.kind === 'depot' ? 13 : 9, 6)) { e.mesh.visible = false; DST.crater(c, e.r * 2); CB.smokes.push({ pos: c, t: 30, k: 0 }); }
         else {
           e.mesh.traverse(m => { if (m.isMesh && m.material && m.material.color) { m.material = m.material.clone(); m.material.color.multiplyScalar(0.25); if (m.material.map) m.material.map = null; } });
           CB.smokes.push({ pos: c, t: 30, k: 0 });
@@ -9984,7 +10286,7 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
       const curL = () => CB.custom || LEVELS[CB.level];
       // Niveau sur mesure (leçons de l'école) : mêmes unités et armes, sans briefing ni record ; L.onWin / L.onFail(raison)
       function startCustom(L) {
-        cleanup();
+        cleanup(); DST.repair();
         const m = AC.mil || { guns: 0, missiles: 0, flares: 0, bombs: 0 };
         Object.assign(CB, {
           timeLimit: L.time || 0, active: true, failed: false, level: 0, custom: L, t: 0, hp: 100, ammo: m.guns, msl: m.missiles, flr: m.flares, bombs: m.bombs || 0,
@@ -9999,7 +10301,7 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
         if (!isUnlocked(i)) return;
         if (MAP.id !== 'vallee') { switchMap('vallee', () => startLevel(i)); return; }   // la campagne se joue sur la Vallée
         const L = LEVELS[i], cv = DB.combat.start === 'carrier' ? CARRIERS[0] : null;
-        closeAllModals(); cleanup();
+        closeAllModals(); cleanup(); DST.repair();
         const p = WIND_PRESETS[L.wx]; Object.assign(WX, { base: p.base, gust: p.gust, turb: p.turb, preset: L.wx }); persist();
         mission.active = false; S.home = L.base;
         const want = AIRCRAFT[DB.combat.ac] && AIRCRAFT[DB.combat.ac].mil ? DB.combat.ac : 'epervier';
