@@ -300,9 +300,9 @@
           relief. Train rentrant, volets et inverseurs de poussée.</p>
       </div>
       <div class="card">
-        <h3>9 avions détaillés</h3>
-        <p>Avion école, avion de tourisme, voltige, cargo, avion de ligne, bombardier et trois chasseurs, chacun avec
-          un cockpit en 3D.</p>
+        <h3>19 avions détaillés</h3>
+        <p>Avion école, tourisme, voltige, cargo, avion de ligne, trois hydravions, bombardier et dix avions de combat
+          (F-16, F-35, A-10, Mirage 2000, Su-37…), chacun avec un cockpit en 3D.</p>
       </div>
       <div class="card">
         <h3>7 cartes avec villes et relief</h3>
@@ -367,6 +367,18 @@
           <td>70 passagers, approche ILS recommandée</td>
         </tr>
         <tr>
+          <td>Pélican</td>
+          <td>Hydravion à flotteurs</td>
+          <td>83 km/h</td>
+          <td>Décolle de l'eau ou d'une piste, idéal pour débuter sur l'eau</td>
+        </tr>
+        <tr>
+          <td>Cormoran</td>
+          <td>Hydravion bimoteur à coque</td>
+          <td>115 km/h</td>
+          <td>Amphibie, 8 passagers</td>
+        </tr>
+        <tr>
           <td>Condor</td>
           <td>Bombardier bimoteur</td>
           <td>130 km/h</td>
@@ -389,6 +401,54 @@
           <td>Avion d'appui blindé</td>
           <td>144 km/h</td>
           <td>Canon lourd, 10 bombes, blindage renforcé</td>
+        </tr>
+        <tr>
+          <td>Alcyon</td>
+          <td>Hydravion de patrouille</td>
+          <td>112 km/h</td>
+          <td>Amphibie, 8 bombes</td>
+        </tr>
+        <tr>
+          <td>F-16 Fighting Falcon</td>
+          <td>Chasseur léger</td>
+          <td>180 km/h</td>
+          <td>6 missiles, 9 g</td>
+        </tr>
+        <tr>
+          <td>F-35 Lightning II</td>
+          <td>Chasseur furtif</td>
+          <td>187 km/h</td>
+          <td>Missiles en soutes internes</td>
+        </tr>
+        <tr>
+          <td>A-10 Thunderbolt II</td>
+          <td>Appui-feu</td>
+          <td>140 km/h</td>
+          <td>Canon rotatif de 1 174 obus, très blindé</td>
+        </tr>
+        <tr>
+          <td>F-5 Tiger II</td>
+          <td>Chasseur léger biréacteur</td>
+          <td>191 km/h</td>
+          <td>Roulis le plus rapide</td>
+        </tr>
+        <tr>
+          <td>Mirage 2000</td>
+          <td>Chasseur delta</td>
+          <td>184 km/h</td>
+          <td>Vitesse élevée, 6 missiles</td>
+        </tr>
+        <tr>
+          <td>MiG-35</td>
+          <td>Multirôle biréacteur</td>
+          <td>184 km/h</td>
+          <td>Poussée vectorielle : cobra et kulbit</td>
+        </tr>
+        <tr>
+          <td>Su-37 Flanker-F</td>
+          <td>Chasseur supermanœuvrable</td>
+          <td>180 km/h</td>
+          <td>Poussée vectorielle, canards : cobra et kulbit</td>
         </tr>
       </table>
     </div>
@@ -480,6 +540,12 @@
         </tr>
       </table>
     </div>
+    <h3 id="voltige">Voltige</h3>
+    <p>En avion de chasse ou en Faucon, une touche lance la figure : <kbd>3</kbd> tonneau, <kbd>7</kbd> looping,
+      <kbd>9</kbd> Immelmann. Le Su-37 et le MiG-35 ajoutent le <kbd>1</kbd> cobra (le nez passe la verticale et
+      l'avion freine presque sur place) et le <kbd>2</kbd> kulbit (boucle très serrée). Il faut assez de vitesse et de
+      hauteur ; sinon un message dit ce qui manque. Bougez le manche pour reprendre la main. Sur téléphone, utilisez le
+      bouton Voltige.</p>
     <h3>Manette et joystick</h3>
     <p>Stick gauche : roulis et tangage. Stick droit : palonnier. Gâchettes : gaz. A : freins, B : train, Y : caméra, X :
       missile, RB : canon, LB : leurres. La sensibilité de chaque axe, la zone morte et la progressivité se règlent
@@ -516,6 +582,17 @@
     </ul>
     <p>La note d'atterrissage (Parfait, Bon, Ferme, Dur) dépend de la vitesse verticale et de la dérive au toucher.</p>
 
+    <h3 id="hydravions">Décoller et se poser sur l'eau</h3>
+    <p>Le Pélican, le Cormoran et l'Alcyon partent d'un plan d'eau balisé quand la carte en a un assez long (toutes sauf
+      Hautes-Alpes et Canyons). Le bouton « Sur piste » de la fenêtre <kbd>T</kbd> les fait partir d'un aérodrome.</p>
+    <ul>
+      <li>Mettez plein gaz : l'avion se cabre, déjauge, puis accélère. Tirez doucement à la vitesse de décollage.</li>
+      <li>Pour amerrir, gardez le <strong>train rentré</strong> et touchez l'eau en douceur : train sorti, l'avion
+        capote.</li>
+      <li>Pour monter à terre, sortez le train et avancez lentement vers une rive en pente douce. Près du ponton,
+        l'avion se ravitaille.</li>
+    </ul>
+
     <h2 id="missions">Missions et école</h2>
     <h3>École de pilotage</h3>
     <p>Sept leçons guidées : premier vol, approche et atterrissage, cargo lourd, approche ILS en avion de ligne,
@@ -526,7 +603,8 @@
     <h3>Combat</h3>
     <p>Deux séries de missions : supériorité aérienne (drones, chasseurs, bombardiers, défenses sol-air) et attaque au
       sol (dépôts, colonne blindée, infanterie) avec bombes et viseur CCIP. Chaque mission rapporte jusqu'à trois
-      étoiles.</p>
+      étoiles. En vol libre, les avions militaires gardent leurs armes : canon (<kbd>F</kbd>), missiles (<kbd>V</kbd>),
+      bombes (<kbd>Espace</kbd>, train rentré) et leurres (<kbd>B</kbd>).</p>
 
     <h2 id="multijoueur">Multijoueur</h2>
     <p>Ouvrez la fenêtre En ligne (<kbd>U</kbd>), choisissez un nom de pilote et un code de session, puis partagez le

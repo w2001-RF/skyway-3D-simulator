@@ -26,7 +26,7 @@ const isGamePage = (url: string) => url === GAME_URL || url.startsWith(GAME_URL 
 
 export default function GameScreen() {
   useKeepAwake();
-  const web = useRef<WebView>(null);
+  const web = useRef<WebView<object>>(null);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
 
@@ -96,7 +96,7 @@ export default function GameScreen() {
 
   return (
     <View style={styles.root}>
-      <WebView
+      <WebView<object>   // react-native-webview 14 : sans ce paramètre, le type des props se réduit à never
         ref={web}
         style={styles.web}
         source={{ uri: GAME_URL }}

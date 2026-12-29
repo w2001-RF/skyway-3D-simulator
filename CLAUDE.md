@@ -3,7 +3,7 @@
 ## 1. Project summary
 Single-page browser flight simulator, French UI ("SKYWAY · Simulateur de vol").
 It started as a 3D truck/car scene and grew into:
-- Civil flight sim: 5 civil aircraft (including the Mistral airliner) + 4 military (including the Condor bomber), wind, gear, flaps, reverse thrust, navigation and flight planning, ILS / PAPI / meatball, radar and map, records.
+- Civil flight sim: 7 civil aircraft (including the Mistral airliner and two seaplanes) + 12 military (Condor bomber, Alcyon flying boat, F-16, F-35, A-10, F-5, Mirage 2000, MiG-35, Su-37…), wind, gear, flaps, reverse thrust, navigation and flight planning, ILS / PAPI / meatball, radar and map, records.
 - 7 procedural maps (18–22 km play areas plus 6 km of surrounding terrain), sorted from easiest to hardest and switchable in the M window. Procedural cities (street grids, towers, houses, parks, roads) on every map; a coastal metropolis, a river plain and fjords among them. An aircraft carrier (catapult, arresting wires) sits on Vallée, Archipel and Fjords.
 - Missions hub (J): pilot school (7 guided lessons), civil transport contracts (freight and passengers), combat campaign.
 - Keyboard, touch/tilt and gamepad controls.
@@ -32,15 +32,16 @@ The game is one file: `index.html`.
 4. **Online extension**: `<style>`, `#olModal`, `<script>` IIFE (see §9b). It loads after the combat extension and wraps the already-wrapped functions.
 5. **School & transport extension**: `<style>`, `#msModal`, `#tutPanel`, `#ctPanel`, `<script>` IIFE (see §9c). It uses `window.SKYWAY_COMBAT` (API exported by the combat extension).
 6. **Radio extension** (control tower ↔ pilot, §9e). Loads before the platform extension; wraps `onTouchdown`.
-7. **Design extension** (`<style>` + `<script>` before the platform extension): Apple-style interface pass (§8, « Interface design »).
-8. **Platform extension**, last before `</body>`: `<script>` IIFE for web ads and the mobile-app bridge (see §9d). It wraps on top of everything else.
+7. **Realism extension** (« EXTENSION RÉALISME », §4b): post-processing, water mirror, rain, lightning, vapour, spray, landing light. Wraps `renderFrame` and `onTouchdown`.
+8. **Design extension** (`<style>` + `<script>` before the platform extension): Apple-style interface pass (§8, « Interface design »).
+9. **Platform extension**, last before `</body>`: `<script>` IIFE for web ads and the mobile-app bridge (see §9d). It wraps on top of everything else.
 
 Site files next to `index.html` (static, served by GitHub Pages; the game never loads them at runtime):
 - `guide.html` (French player guide: features, aircraft, maps, controls, ILS/PAPI, missions, FAQ with `FAQPage` JSON-LD, two AdSense display slots) and `privacy.html` (privacy policy required by AdSense, AdMob and the app stores).
 - `favicon.svg`, `icon-192.png`, `icon-512.png`, `apple-touch-icon.png`, `manifest.webmanifest` (installable PWA, landscape, fullscreen).
 - `og-image.png` (1200×630 share image: Métropole skyline + title), `hero.png` (same shot without text, guide header).
 - `sitemap.xml`, `robots.txt`.
-- `mobile/`: Expo SDK 57 app (see §9d and `mobile/README.md`).
+- `mobile/`: Expo SDK 58 app (see §9d and `mobile/README.md`).
 
 ## 3. Conventions (critical, easy to break)
 **Axes and headings**
@@ -61,6 +62,8 @@ Site files next to `index.html` (static, served by GitHub Pages; the game never 
 - Wind vector (toward) = `(sin b, 0, −cos b) · speed`.
 
 **Three.js r128 gotchas**
+- `cameraPosition` is only sent to Phong / Standard / Shader materials, not to Lambert / Basic (it stays 0 there): in shared chunks derive the camera from `viewMatrix` (see `fog_fragment`).
+- `renderer.render` draws into the current target: call `setRenderTarget(null)` before a direct render when an earlier pass left its own target active.
 - Object `lookAt` points local +Z at the target.
 - For enemy orientation use `Matrix4.lookAt(pos+fwd, pos, up)`.
 - InstancedMesh culling uses the geometry bounding sphere only: either set `frustumCulled = false` (`instanced()`), or give each mesh its own geometry clone with a hand-set `boundingSphere` (`buildTrees`).
@@ -69,12 +72,15 @@ Site files next to `index.html` (static, served by GitHub Pages; the game never 
 **Ground layers:** `polygonOffset` factors go -1 (fields/clearing), -2 (asphalt), -3 (water, rubber deposits), -4 (paint), -5 (runway numbers).
 
 **Colour management** (shim at the top of the main script, mimics three r152+; critical):
+- With post-processing on (§4b) the scene is drawn in linear HDR (`renderer.toneMapping = NoToneMapping`) and the same ACES + grade runs in the composite pass; the rest of this list applies to direct rendering (Bas, or « Effets cinéma » off).
 - Rendering is linear with `outputEncoding = sRGBEncoding` and ACES Filmic tone mapping (`EXPOSURE` 0.82). The ACES function is wrapped with a light grade (+8 % saturation, slight contrast, warm highlights) in `ShaderChunk.tonemapping_pars_fragment`.
 - `Color.setHex/setStyle/setHSL` take **sRGB** and store linear; `getHex/getStyle/getHSL` return sRGB. `setRGB`, `fromArray` and raw float arrays are **linear**: convert with `.convertSRGBToLinear()` when the values are sRGB (e.g. palette arrays / 255).
 - Every `THREE.CanvasTexture` defaults to `sRGBEncoding` (colour). Data textures (bump, detail multipliers, masks, noise) must set `t.encoding = THREE.LinearEncoding` (see `TEX.detail`, `skinTex` bump, `dataTex(…, linear = true)`).
 - Additive, Points and Sprite materials get `toneMapped = false` automatically (`Material.setValues` hook); set it by hand on emissive "light" MeshBasic materials (`MAT.edgeLight`, `thrLight`, `alsLight`, lenses).
 - A custom `ShaderMaterial` must end with `#include <tonemapping_fragment>` and `#include <encodings_fragment>` (and the fog chunks if `fog: true`), or it renders too dark.
 - Fog is applied in linear space **before** tone mapping (the shim reorders `ShaderLib` fragment shaders) and the fog chunks are replaced by an atmospheric height fog (§4).
+- r128's program cache key contains the **text** of `onBeforeCompile`, not the values it closes over: two materials built by the same function with different parameters silently share one shader. Set `customProgramCacheKey` (`makeWaterMat`, `facadeMat`, `streetMat`).
+- Surfaces that must darken at night cannot be `MeshBasicMaterial` (paint, numbers, foam were moved to Lambert).
 - r128 reuses one program per material: every `InstancedMesh` sharing a material must agree on having an `instanceColor` (call `setColorAt` on all of them), otherwise the frame throws `Cannot read properties of null (reading 'isInterleavedBufferAttribute')`.
 
 ## 4. World: maps, terrain, scenery
@@ -110,7 +116,8 @@ Site files next to `index.html` (static, served by GitHub Pages; the game never 
   - each city disc (r + 40 m + one cell) to `c.y`, blending over 500 m, but only where the relief is above `SEA − 1`: rivers and bays stay water inside cities (quays), unless `fill: true` (fjord towns cut a terrace into the walls);
   - each airport rectangle (local lx −140…90, |lz| ≤ 740, plus one cell) to `ap.y`, blending over 650 m;
   - the sea under each carrier to at least −40 m.
-- Grid: `GFX.terrN` cells per side over ±`TER.E` (`E = world + MARGIN`). Cells are about 100 m on Élevé.
+- Before flattening, `sculpt()` adds fractal ridges (domain-warped, only on relief that is high and steep) then droplet erosion (deterministic, N²·0.55 drops); water is untouched. Nothing is raised under the runway approaches (7 km), and bumps under 40 m that poke into the 3° path within 3.5 km are shaved. After changing the relief, compare the clearance under a 3° path at every runway end with the previous version.
+- Grid: `GFX.terrN` cells per side over ±`TER.E` (`E = world + MARGIN`). Cells are about 85 m on Élevé.
 - `terrainHeight(x,z)` interpolates on the SAME triangles as the mesh (diagonal (i+1,j)–(i,j+1)), so physics and render match exactly. `terrainGrad` gives the slope.
 - `prepareGrids` adds per-vertex `TER.SL` (slope), `TER.FO` (forest density) and `TER.WN` (near water); `sampleGrid` reads them bilinearly.
 - `SEA = −2`. Terrain below `SEA` is water.
@@ -124,10 +131,11 @@ Site files next to `index.html` (static, served by GitHub Pages; the game never 
 - Terrain material (`terrainMaterial()`): per-pixel Phong with `map = buildColorMap()`. The colour map is one canvas over the whole grid (`GFX.cmap` px), colored per pixel by `terrainColor(palette, h, slope, noise, forest, out, nearWater)`, with farm plots painted on gentle lowland.
 - `onBeforeCompile` adds material detail on top of the colour map:
   - per-vertex `aSurf` = rock, snow, sand, forest weights (`terrainSurface`, same rules as `terrainColor`) and `aAO` (cavity: height minus the mean of ±2 cells, 0.68–1.08);
-  - `TEX.terDet` (RGBA detail luminance: grass, rock, sand, canopy) at 7 m and 37 m, rock in **triplanar** projection at 19 m and 150 m; `TEX.terN1` / `TEX.terN2` (slopes) perturb the normal in world space (`TERRAIN_HQ` define, all tiers except Bas). Fine detail fades out between 0.7 and 2.4 km, the 150 m rock layer stays to ~5 km;
+  - `TEX.terDet` (RGBA detail luminance: grass, rock, sand, canopy) at 7 m and 37 m, rock in **triplanar** projection at 19 m and 230 m (domain-warped, with strata); `TEX.terN1` / `TEX.terN2` (slopes) perturb the normal in world space (`TERRAIN_HQ` define, all tiers except Bas). Fine detail fades out between 0.7 and 2.4 km, the 230 m rock layer stays to ~5 km;
   - `TEX.detail` at ~270 m for large-scale variation, and cloud shadows (`TEX.cloudShadow`, offset `CLOUD.shadowOff` drifting with the 400 m wind).
 - Detail textures are generated once by `terrainDetailTextures()` (`tileNoise` = tileable value noise; 256 px, 512 on Ultra).
 - `buildWater`: per-tile quads at `SEA` on submerged cells, plus a frame of ocean beyond the grid. `MAT.water` / `MAT.lakeWater` (`makeWaterMat`) are rebuilt per map:
+  - Waves: `WAVES_GLSL` sums 9 wave trains (70 → 5 m) spread around the wind direction, with whitecaps; on Élevé / Ultra the sea also samples the planar mirror (`WATER.mirror`, §4b).
   - MeshStandard (roughness 0.07, Fresnel sky reflection through the environment map, sun glint) with `onBeforeCompile`: two scrolling normal maps (`TEX.waterN`, 170 m and 43 m, amplitude fading with distance), colour from `WATER.depth` (per-map texture of water depth on the grid, 1 = 25 m; lakes get a bowl profile), shore foam where depth < ~2 m, transparency only right at the shore. `WATER.time` = `simT`.
 - `buildLakes`: discs + sand rings at `l.y`.
 - `buildFields`: crisp textured field meshes, only on exactly flat ground, one merged mesh per `TEX.fields` texture.
@@ -136,6 +144,7 @@ Site files next to `index.html` (static, served by GitHub Pages; the game never 
   - Vertex colours bake the crown shading; `aTrunk = 1` keeps trunks untinted. `vegMaterial` sways crowns in the vertex shader (`VEG.time`, `VEG.wind` from the ground wind).
   - Each tile's cloned geometry gets a hand-set `boundingSphere`, so camera and shadow culling work.
   - Count = `GFX.treeDen` per km² × `MAP.trees`, capped by `GFX.treeMax`, accepted with probability `FO^2.2` (dense forests, few isolated trees). Bas uses fewer cones / crown lumps.
+- Vegetation LOD (`VEG.lod`, `updateVegetation`, called by `updateWorld`): each tree tile swaps to a ~10-triangle geometry (`vegFar`) beyond ~900 m + its radius. Dense forest (`FST`, Élevé / Ultra, radius `GFX.forest` 700 / 1100 m): 150 m cells of up to 256 trees, seeded per cell, pooled, 5 new cells per frame, trees grow in at the edge of the circle; none on desert maps. `buildRocks` = instanced boulders on slopes (not on Bas), hidden beyond ~1.7 km.
 - Airports: `buildAirport(ap)` (group at `ap.y`, windsock at `ap.y`, a PAPI at each end, tower, hangar). Desert maps use `MAT.clearingSand`. Carriers use `buildCarrier(ap)` (with a meatball).
   - Detail sub-group (registered in `AP_DETAIL`, hidden beyond 3.5 km by `updateAirportLOD`): tyre-rubber decals on both touchdown zones (`MAT.rubber`), approach lights on poles every 30 m over 300 m with a crossbar at 150 m (`MAT.alsLight`), an arched corrugated hangar (`MAT.hangarMetal`), a glazed terminal (one-instance `InstancedMesh` with the city office facade, `instanceColor` set).
 - Cities (`CITIES`, `buildCities` → `buildCity(c)`, after the airports so `obstacleCap` sees them):
@@ -143,6 +152,7 @@ Site files next to `index.html` (static, served by GitHub Pages; the game never 
   - Zoning by distance ratio t: metro towers (t < 0.2, 70–200 m, first block = a 240–290 m landmark), offices (< 0.45), mid-rise (< 0.7), houses; city/town/village scale down; villages get a church. 7 % of blocks are parks (green quad + trees). Suburb density = `GFX.city` (0.45 Bas … 1 Élevé/Ultra), villages ×0.45.
   - `obstacleCap(x, z, gy)` caps every building under a 2° approach surface (widening 15 %) out to 6 km from each runway end, and under a lateral slope beside the runways; buildings that would be under 3 m are skipped. Approaches stay at least ~50 m above roofs.
   - Rendering per city: one `InstancedMesh` each for office facades (`MAT.bldgOffice`), other facades (`MAT.bldgFlat`), roof prisms (`GEO.roof`, `MAT.roof`) and park trees, plus one merged mesh for the street blocks (`MAT.cg_<kind>`, one block per texture tile) and one for parks; hand-set bounding sphere for culling; red obstruction lights (`aidPoints`) on buildings over 110 m.
+  - Night and streets: `facadeMat` lights a share of the windows at night; on Élevé / Ultra windows closer than 420 m show a room behind the glass (`fRoom`, interior mapping). `streetMat` draws shader-only traffic (headlights / tail lights at night), street lamps and wet asphalt. No extra meshes.
   - Facade shader (`facadeMat`): the UVs are rescaled by the instance scale, so one texture tile = one bay × one floor at any building size; top faces get a flat roof colour (tint varies per building).
     - Facade textures (`facadeTex`, 128 px) carry a window mask in alpha (255 = glass, 128 = wall). From Moyen up the material is a MeshStandard with the sky reflection: glass windows smooth and reflective (offices 0.05 roughness / 0.7 metalness), walls matte. Lambert on Bas.
     - Per-window brightness variation (hash of floor/bay and building), darker wall base (fake ambient occlusion over the first 7 m). Per-instance colours tint the facades.
@@ -164,6 +174,31 @@ Site files next to `index.html` (static, served by GitHub Pages; the game never 
 - Deck texture: 256 × 1024 canvas (top = stern, left = starboard).
 - Vallée's carrier was turned from h = π/2 to h = 0: with its stern toward the land, the straight-in approach crossed an 800 m cliff 2.5 km out. Now approach and catapult are both over the sea.
 - Touchdown aim point `CV.TDZ` (−82, between the 2nd and 3rd wires): the ICLS glide path (3.5°) and the meatball refer to it. Meatball on a port sponson (+X) at `CV.MB_Z` (−78), see §8 « Landing aids ».
+
+## 4b. Time of day, sky and cinematic rendering
+**Settings:** `ENVS = DB.settings.env = {time, sky, fx}` (`envSettings`; default `dore`, `clair`, `true`), changed with `setEnv({...})` and shown in the T window (« Heure », « Ciel », « Effets cinéma »; the wind presets are under « Vent »). URL overrides: `?time=jour|apres|dore|crep|nuit`, `?sky=clair|pluie|orage`, `?fx=0|1`. Visual only: the sky does not change wind or turbulence, and it is not shared online.
+
+**State:** `SKY_TIMES` × `SKY_WX` → `setSkyColors()` → `ENV {night, wet, rain, ex, sunI, hemiI, top, hz, cSun, cAmb, cl}`, sun direction, lights, fog, exposure. Shaders read the shared `ENVU` uniforms (`envSun, envSunCol, envDisc, envP` [x, y disc edges, z night, w wet], `envFog`): r128 clones uniforms by reference for plain objects, so changing them updates every material without recompiling. Stars and moon are part of the sky dome.
+- `wetMat()` = runway / apron material (puddles when wet; Lambert on Bas). `RWY_GLOW` / `MAT.rwyGlow` = runway light halos.
+
+**`renderFrame(dt)`** is what `animate` calls instead of `renderer.render`. The realism extension wraps it:
+- Bas, or `fx` off: direct render. Moyen: HDR target (MSAA, half-float, depth texture), bloom, anamorphic streak, god rays, motion blur, ACES, vignette, grain. Élevé / Ultra: adds SSAO and the planar water mirror (`MIR`, a second render of the scene).
+- Motion blur is camera reprojection from depth; the player's aircraft stays sharp. Off with `prefers-reduced-motion`, which also dims lightning.
+- `RAIN` (instanced streaks around the camera, none in the cockpit), `BOLT` (lightning, delayed thunder), wingtip vapour, transonic vapour cone, spray on wet runways and low over water, tyre smoke, landing `SpotLight` at night with the gear down.
+- Afterburner: `flameMat` (combat extension) with Mach diamonds.
+- `window.SKYWAY_FX = {strike, postOn, _test}`.
+
+**Second pass (volumetrics, sea, aircraft):**
+- Clouds and valley fog are ray-marched on Élevé / Ultra (`VOL` → `VTAA` temporal → `MIX` upsample), at a third / half resolution. Coverage `CW` / `cwCov` is shared with the ground cloud shadows and the light shafts. The puff sprites (`CLOUD.mesh`) are hidden while volumetrics are on; Moyen, Bas and fx off still use them. The marcher steps back when it enters a cloud after long empty steps (otherwise horizontal stripes).
+- Sea (all but Bas, needs `EXT_color_buffer_float`): `ocean()` sums 2 × 44 JONSWAP waves into two tiling slope textures (520 m, 71 m). It only affects shading: the water mesh stays flat. `waterSSR` / `acScreen` reflect the previous frame (`R.prev`, colour + linear depth); hits at or below sea level are rejected.
+- Fog colour follows the sky gradient with elevation (`envTop`), so far peaks fade into the sky behind them.
+- Aircraft materials go through `acMat` (rim light, own soft shadow map `acSh` drawn by `planeShadow()` on layer 5, AO, canopy reflections). `skinTex` returns `{map, nrm, orm}`.
+- Jet cockpit (`jetPanel`, `drawJetCockpit`): three live screens and a collimated HUD on layer 6, drawn after the clouds (`hudLayer`) so that only its strokes feed the bloom.
+- Particles: `burnerTick` (afterburner flames, engine smoke), `puff` / `trail` (missiles, flares) all use the `FXG` pools; `cones` = nested vapour cones (Mach 0.72–1.03 or high g).
+- Motion blur lengthens with `rush` (speed × low height or afterburner).
+- Cost of this pass (RTX 4060, Ultra, 2560×1440, golden hour, before → after): skyline 12.3 → 13.8 ms, runway 11.9 → 13.3, ocean 11.7 → 17.6, forest 15.0 → 16.7. Élevé: 9.3–13.8 ms. Not measured on a phone.
+
+**Cost of the first pass** (RTX 4060, Ultra, 2560×1440, before → after, GPU sync included): skyline 9.5 → 12.5 ms, runway 10.3 → 12.7 ms, ocean 6.9 → 12.3 ms; draw calls 388 → 507, 493 → 512, 275 → 422. Not measured on a phone.
 
 ## 5. Flight model (`updatePlane(dt)`, vector aerodynamics)
 **Ground**
@@ -240,6 +275,18 @@ Site files next to `index.html` (static, served by GitHub Pages; the game never 
 
 Above `vfeOf(AC)` (= `AC.vfe` or 1.75·stall) the HUD shows « VITESSE VOLETS ». HUD chip `#cFlap`. Visual: the flap pieces of `buildWing` sit on `hinge(…, 'flap')` pivots (`P.flaps`), rotated −`FLAP_MAX`·flapPos (38°).
 
+## 5b. Water operations, aerobatics, moving parts
+**Seaplanes** (`AC.water` = plane-centre height above the waterline; `S.water` = afloat, always with `S.onGround`)
+- `placeHome(id)` (used by `resetFlight`, `setAircraft`, `loadMap`) starts them on `waterSpot(ap)`: the nearest straight stretch with 1 km of water and a clear climb-out, cached per map in `HYDRO`; `buildHydro` adds buoys and a pontoon (refuel within 220 m, `nearHydro`). No spot on Hautes-Alpes and Canyons: runway start. `DB.settings.waterStart === false` = always runway. Missions, contracts and lessons use `placeAtAirport`.
+- `waterDrag` / `planing` (hump, then planing), `floatPose` (bobbing). Alighting: gear up or « Capotage », descent above −5.5 m/s, otherwise a crash. Shore: exits only with the gear down and slope < 0.35, otherwise the plane stops (> 9 m/s = crash). Entering water from land only below 14 m/s.
+- Spray and wake: `vapourTick` and the realism `onTouchdown` (`S.water`).
+
+**Aerobatics** (`MANEUVERS`, `maneuver(id)`, `mvStep`, `mvEnd`, state `S.mv`): keys 1 cobra, 2 kulbit (`AC.tv` only), 3 roll, 7 loop, 9 Immelmann; `canStunt(a)` = `a.roll >= 2.1`; `mvWhy` gives the reason when refused (speed relative to `S.vsEff`, height). `free` manoeuvres (cobra, kulbit) let the attitude leave the airflow; the others pull the stick and let the aerodynamics work. Moving the stick after releasing it, or lowering the gear, cancels. During a free manoeuvre `chaseCam` looks along the velocity and does not roll. Touch: « Voltige » control → `#mvBox`.
+
+**Moving parts** (combat `animatePlaneParts` wrapper; tags listed in `instancePlane`): `canopy` (opens when stopped at idle, `S.canopy`), `noz` (nozzle area with throttle / afterburner, vectoring when `tv`; flames are children), `canard`, `abrk` (`S.abrk`), `bay` (F-35 doors, `CB.bayT`), `gat` (A-10 barrels). Not sent online and not animated on remote planes.
+
+**`buildJet` shape parameters** (`look`, all optional; without them the original jets are unchanged): `fus` (sections), `ex`, `wp` (root LE/TE, tip LE/TE as fractions of `len`), `strake`, `chin`, `tun` (two under-wing tunnels), `intk` (side intakes; `cone`), `tw` (twin nozzles), `nozR`, `pods` + `podX/Y/Z/R`, `fin`, `stab`, `tailless`, `canards`, `tipMis`, `bay`, `gat`, `spons`, `sting`, `ventral`, `dorsal` (airbrake), `probe`, `cl` / `cz` (canopy).
+
 ## 6. Aircraft (`AIRCRAFT`, selected with `T`)
 
 | id | role | stall / vr (m/s) | thrust | drag | gear | reverse | notes |
@@ -253,6 +300,13 @@ Above `vfeOf(AC)` (= `AC.vfe` or 1.75·stall) the HUD shows « VITESSE VOLETS »
 | epervier* | delta + canards jet | 50 / 60 | 26 | .00045 | retract | 0 | AB ×1.45 |
 | harfang* | twin-tail multirole jet | 55 / 66 | 25 | .00042 | retract | 0 | 6 missiles |
 | titan* | armored attack jet | 40 / 48 | 14 | .0005 | retract | 0 | armor ×2.2 |
+| pelican | floatplane, high wing | 23 / 27 | 6.6 | .0016 | retract | .3 | `water: 1.12`, `look.float` |
+| cormoran | twin flying boat | 32 / 38 | 8.2 | .0008 | retract | .55 | `water: 0.92`, `look.hull`, 8 pax |
+| alcyon* | twin patrol flying boat | 31 / 37 | 7.6 | .0008 | retract | .3 | `look.hull` + `parasol`, 8 bombs |
+| f16* / f35* / f5* | fighters | 50–53 / 60–64 | 27 / 28 / 21 | ~.00043 | retract | 0 | F-16 and F-5 wingtip missiles, F-35 internal bays |
+| a10* | attack | 39 / 47 | 13.5 | .00055 | retract | 0 | `ab: 1`, rotating cannon (`P.gat`), armor 2.6 |
+| mirage* | delta, no tailplane | 51 / 61 | 26 | .00041 | retract | 0 | `look.tailless`: ailerons act as elevons |
+| mig35* / su37* | thrust vectoring | 50–51 / 60–61 | 29 / 30 | ~.00043 | retract | 0 | `tv: true` (cobra, kulbit), `abrk` airbrake |
 
 \* defined in the combat extension. The Condor is not `jet` (no afterburner, no hook): it is built by `buildCivil` (twin, `look.mil` livery) but carries `mil`, `ab: 1`, `baseThrust`, `baseFuelThr`.
 - Payload `cap: {pax, kg}` (transport contracts): alouette 1 / 120, sirocco 3 / 350, faucon 0, atlas 8 / 4500, mistral 70 / 2500; military types none.
@@ -300,13 +354,14 @@ Above `vfeOf(AC)` (= `AC.vfe` or 1.75·stall) the HUD shows « VITESSE VOLETS »
 - **Throttle:** Z/W up, S down.
 - **Pitch:** 5/↓ climb, 8/↑ dive. **Roll:** 4/←, 6/→. **Rudder:** A/Q left, E/D right.
 - **Ground:** Space brakes, G gear, X reverse.
+- **Aerobatics:** 1 cobra, 2 kulbit, 3 roll, 7 loop, 9 Immelmann (§5b).
 - **Flaps:** Y cycles 0 → décollage → atterrissage; PageDown / PageUp extend / retract one notch.
 - **Windows:** M/P map & flight plan, L records, T aircraft & weather.
 - **Camera look (GTA-style):** drag on the 3D view (left/right button or one finger) to orbit, wheel to zoom, double-click to recentre; it auto-recentres 1.5 s after release. Hold O or the middle mouse button for the rear view. Applies to Poursuite, Cockpit (head look) and Latérale; Cinéma ignores it. State: `LOOK` (`lookState`, `updateLook`, `initMouseLook`).
 - **View, sound, misc:** C camera (Poursuite/Cockpit/Latérale/Cinéma), K record trajet, N sound, I invert pitch, H help, R restart, Esc pause / close modal.
 - **Radio:** 0 opens the tower panel (§9e). **Voice (online):** hold ² (AZERTY) / ` (QWERTY), `e.code === 'Backquote'`, to talk (§9b); on touch the « Parler » control sets `keys.ptt`.
 - **Missions:** J opens the Missions hub (school, transport, combat tabs; the top-bar button is « Missions »).
-- **Combat:** F gun (hold), V missile, Space or Enter in the air = bomb (edge-triggered in `combatUpdate`, so the gamepad A button works too), B flares, Tab next target, Shift + full throttle afterburner.
+- **Combat** (missions, and free flight in a military aircraft): F gun (hold), V missile, Space or Enter in the air = bomb (edge-triggered in `combatUpdate`, so the gamepad A button works too), B flares, Tab next target, Shift + full throttle afterburner.
 - **Online:** U opens the online window (also a « En ligne » button in the top bar, which shows the number of connected pilots).
 - **Gamepad** (`pollGamepad()` each frame, standard mapping, first connected pad):
   - Left stick: roll / pitch (pull back = climb, `I` still inverts). Right stick X: rudder. RT / LT: throttle up / down. RT fully pressed at full throttle: afterburner.
@@ -362,7 +417,7 @@ Above `vfeOf(AC)` (= `AC.vfe` or 1.75·stall) the HUD shows « VITESSE VOLETS »
 - `openModal`, `closeAllModals` (pauses the sim and blurs the focused element), `showDialog(title, html, [[label, fn, primary]], cls)`, `toast(msg, type)`.
 - `renderPlan`, `startMission`, `renderAircraft`, `renderWeather`, `renderRecords`.
 
-**Main loop:** `animate()` → fixed-step physics → animatePlaneParts → truck / clouds / windsocks / particles → attitude and nav → camera → world → HUD → canvases → sound → render.
+**Main loop:** `animate()` → fixed-step physics → animatePlaneParts → truck / clouds / windsocks / particles → attitude and nav → camera → world → HUD → canvases → sound → `renderFrame` (§4b).
 - Fixed step: an accumulator runs `physicsStep(1/120)` (simT + updatePlane), max 12 steps per frame. When `RP.active`, `replayUpdate` runs instead. `recordTick` runs after the physics steps.
 - Rendering interpolates the plane pose between the last two physics steps and restores the true pose right after `render`. Interpolation is skipped if the plane moved > 30 m (teleport).
 
@@ -374,8 +429,8 @@ Above `vfeOf(AC)` (= `AC.vfe` or 1.75·stall) the HUD shows « VITESSE VOLETS »
   - GeForce / Radeon RX / Apple M → high.
   - RTX x060+ / RX x700+ / M Max → ultra.
 - `GFX_TIERS[tier]` = `{pr, prMin, aa, shadows, shadowSize, soft, box, aniso, fog, terrN, cmap, tex, treeDen, treeMax, fields, clouds, puffs, city}`.
-  - Fog far = `GFX.fog` (2800–5200 m), camera far = fog + 1500.
-  - `terrN` = terrain grid resolution (160–352). `cmap` = ground color texture (1024/2048).
+  - Fog far = `GFX.fog` (2800–7600 m), camera far = fog + 1500.
+  - `terrN` = terrain grid resolution (160–480). `cmap` = ground color texture (1024/2048).
   - The physics uses the same grid, so terrain detail depends on the tier. `GFX` is the resolved tier, available as a global (the combat extension reads `GFX.puffs`).
 - Choice: `DB.settings.gfx` (`'auto'` or a tier id). The `?gfx=` URL parameter overrides it, which still works when localStorage is blocked. `setGfx(id)` confirms with the user, then reloads the page, because scene counts and MSAA are fixed at init.
 - Renderer: `antialias: GFX.aa`, `powerPreference: 'high-performance'` (selects the discrete GPU on dual-GPU laptops). sRGB output + ACES (§3). Lights: `hemiLight` 0.62, `sunLight` 2.35. Shadows are off on low; PCF on medium, PCFSoft above. Anisotropy is capped by `GFX.aniso`.
@@ -399,7 +454,7 @@ Above `vfeOf(AC)` (= `AC.vfe` or 1.75·stall) the HUD shows « VITESSE VOLETS »
 - `crash()` calls `crashStart()` (wrapped in try / catch: a graphics failure still shows the dialog). The plane stays visible as a rigid wreck (`wreckStep`, ≤ 1/60 s steps from `crashTick` in `animate`, **independent of `S.paused`** so the animation continues behind the « Crash » dialog; `userPaused` / ad pause stop it): impact velocity kept, gravity, bounces (restitution 0.2), sliding friction 8 m/s², tumbling, terrain normal from `terrainGrad`, deck, water (splash, floats 3 s then sinks, no fire).
 - `charPlane()` swaps all materials of the model for charred clones (the originals are shared with the template, never edit them) and hides Points / flames; `shedParts()` detaches ailerons, elevator, rudders, props, gear and flaps (`scene.attach`) as ballistic debris; `spawnShards()` adds panel shards in livery colours. `crashClear()` restores everything (parts back to their parents, original materials, hidden objects) and is called by `placeAtAirport` and `setAircraft`.
 - `bigImpact()` at the first ground contact: fireball (size from impact speed), dust ring, sparks, black smoke column, shockwave ring, scorch decal, `Snd.crash`. A mid-air breakup (airborne crash: overspeed) falls burning with a smoke trail and explodes on impact. Fire level depends on remaining fuel; the wreck burns ~25 s at full strength, fades by ~80 s, smokes ~2 min; `CRASHFX.fireSnd` drives the fire crackle loop.
-- Particles: two `FxPool`s (`FXG.smoke` normal blending, `FXG.fire` additive, 1500 / 800 slots, half on Bas) = `THREE.Points` with a small shader (size in world metres, colours in display space, no tone mapping). `fxUpdate(dt)` runs every frame.
+- Particles: two `FxPool`s (`FXG.smoke` normal blending, `FXG.fire` additive, 1500 / 800 slots, half on Bas, double on Élevé / Ultra) = `THREE.Points` with a small shader (size in world metres, colours in display space, no tone mapping). `fxUpdate(dt)` runs every frame.
 - `crashCam`: orbit around the wreck, pulling back, with impact shake, replaces every camera mode while `S.crashed && CRASHFX.active`. The dialog waits for the impact + 1.8 s (7 s at most).
 - r128 has no `Quaternion.random()`; `Snd.tone` is a method (the cockpit filter is `Snd.lp`).
 
@@ -424,7 +479,7 @@ Above `vfeOf(AC)` (= `AC.vfe` or 1.75·stall) the HUD shows « VITESSE VOLETS »
 - Touch controls (`TC_DEF`, `initTouchControls`, `tcLayout`, `tcTick`): each control is an absolutely positioned `.tc` in `#touchPad`.
   - Size unit `TC.tu` = 12 % of the short screen side (30–66 px) × the global scale; CSS uses `--tu`, per-control size `--s`, opacity `--op`. Safe-area insets come from `#touchPad`'s padding.
   - Types: `thr` (vertical slider, sets `S.throttle` directly from the finger position; jets get an afterburner zone above 100 % that holds `keys.shift` through `TC.ab`), `stick` (virtual stick → `TSTICK.p/r` through `stickCurve`, read in `updatePlane` before the tilt; drag down = climb), `hold` (sets `keys[key]`), `tap` (`padKey(key)` or `fn`).
-  - Defaults are in `tu` from a bottom corner (`c: 'l' | 'r'`, centre `x`, `y`); `show()` hides controls out of context (reverse, flaps always shown; the « Roues » button is always visible and dimmed on fixed-gear types, stick vs. calibrate in tilt mode, weapons only while `SKYWAY_COMBAT.state.active`). `tcTick` runs from `updateHUD` (gear / flaps / brake / reverse / REC states, throttle position).
+  - Defaults are in `tu` from a bottom corner (`c: 'l' | 'r'`, centre `x`, `y`); `show()` hides controls out of context (reverse, flaps always shown; the « Roues » button is always visible and dimmed on fixed-gear types, stick vs. calibrate in tilt mode, weapons only while `SKYWAY_COMBAT.armed()`). `tcTick` runs from `updateHUD` (gear / flaps / brake / reverse / REC states, throttle position).
   - Layout editor (`tcEdit(on)`, ⚙ control or « Disposition des commandes tactiles… » in the T window): pauses the flight; drag to move, tap to select, global size, opacity, per-control size, hide / show, reset. `strict` controls (stick, calibrate) stay mode-dependent in the editor.
   - On touch the HUD is scaled with CSS `zoom: var(--hud)` (`min(w/1300, h/700)`, 0.58–1); the nav bar moves to the top centre, the mission panels to the bottom centre, and the keyboard-only parts (`#help`, `#sys`, PFD grid / throttle / stick, top-bar labels) are hidden.
 - The Inclinaison button calls `toggleTilt` (iOS permission prompt; fullscreen and landscape lock are best-effort).
@@ -437,7 +492,7 @@ Above `vfeOf(AC)` (= `AC.vfe` or 1.75·stall) the HUD shows « VITESSE VOLETS »
 DB = {
   flights[],
   best{maxAlt, maxSpeed, longest, softest},
-  settings{invert, sound, ac, gfx, dynRes, map, pilot, room, wx{preset, from, base, gust, turb}, ctl{p, r, y, dead, expo, tilt}, audio{master, eng, radio, voice, tts, subs, range, mic: 'ptt'|'open'|'off'}, touch{scale, op, pos{id: {x, y (screen fractions), s, hide}}}},
+  settings{invert, sound, env{time, sky, fx}, ac, gfx, dynRes, map, pilot, room, wx{preset, from, base, gust, turb}, ctl{p, r, y, dead, expo, tilt}, audio{master, eng, radio, voice, tts, subs, range, mic: 'ptt'|'open'|'off'}, touch{scale, op, pos{id: {x, y (screen fractions), s, hide}}}},
   combat{unlocked, unlockedSol, best{levelId: {score, stars, time, ac}}, ac, start('base'|'carrier')},
   school{done{lessonId: {date, time}}},
   career{money, contracts, pax, kg, failed}
@@ -496,7 +551,8 @@ DB = {
 - Impacts (enemy crashes, wrecks, bullets, missiles, terrain avoidance) use `groundAt` (water and deck included).
 - Combat HUD: full-screen `#cbOverlay` canvas (gunsight, CCIP, target brackets, lock diamond, lead circle, off-screen arrows, damage vignette), `#cbPanel` (gun, missiles, flares, bombs, score), `#cbBanner`, `#cbModal`.
 - Custom levels: `startCustom(L)` runs a level object outside `LEVELS` (no briefing, no record, no unlock; `time: 0` = no limit). `succeed` / `fail` call `L.onWin()` / `L.onFail(reason)` instead. `curL()` returns `CB.custom || LEVELS[CB.level]`.
-- `window.SKYWAY_COMBAT = {state: CB, startCustom, abort, openCampaign, button, _test}` (`_test` exposes `dropBomb`, `updateBombs`, `ccip`, `updateEnemies`, `isUnlocked`, `LEVELS` for headless probes).
+- **Weapons in free flight** (`CB.free` = aircraft id, `setFree`, `armed()` = mission or free): every `mil` aircraft is armed outside missions, with no enemies, goals or score. Switched on by the `updatePlane` wrapper, off for civil types, missions and replays; `placeAtAirport` resets the loadout. Use `armed()` for anything about weapons and `CB.active` for anything about missions. `#cbPanel.free` is the short panel (it swaps with `#help`); sight and CCIP show only in the air and not in the Cinéma camera. Bombs are locked while the gear is down (Space is also the brake key). Player bullets, missiles and bombs hit buildings (no damage to them). Not shared online.
+- `window.SKYWAY_COMBAT = {state: CB, armed, startCustom, abort, openCampaign, button, _test}` (`_test` exposes `dropBomb`, `updateBombs`, `ccip`, `updateEnemies`, `isUnlocked`, `LEVELS` for headless probes).
 
 ## 9b. Online extension (IIFE after the combat extension)
 **Model:** one session at a time, full mesh peer-to-peer, at most `MAX_PEERS = 8` pilots (the extras are ignored and the log says so). There is no host and no authority: each client simulates only its own aircraft.
@@ -577,7 +633,7 @@ DB = {
 - Page → app: `window.ReactNativeWebView.postMessage(JSON)` with `{type: 'ready'}`, `{type: 'adBreak', name}` (same rules as the web ad breaks; the app applies its own cap and shows an AdMob interstitial), `{type: 'haptic', kind: 'crash'|'land'}`, `{type: 'privacyOptions'}`.
 - App → page: `window.SKYWAY_PLATFORM = {app, adBreak, back(), pause(), adShowing(on), privacyLink(on), _ad}`. `back()` dispatches Escape through `padKey`; `privacyLink(true)` adds a « Choix publicitaires » link to the help panel when AdMob requires a way to reopen the consent form.
 
-**`mobile/` (Expo SDK 57, React Native 0.86, TypeScript)**
+**`mobile/` (Expo SDK 58, React Native 0.88, TypeScript)**
 - `App.tsx`: landscape lock, hidden status / navigation bars, splash held until `ready` (12 s fallback), `initAds()`.
 - `src/GameScreen.tsx`: full-screen `react-native-webview` on `GAME_URL`, message handling, Android back button, background pause, haptics (`expo-haptics`), keep-awake, links other than the game page opened with `Linking`, offline / error overlay with retry.
 - `src/ads.ts`: UMP consent (`AdsConsent.requestInfoUpdate` → `loadAndShowConsentFormIfRequired` → `canRequestAds`), then `mobileAds().initialize()` and a preloaded `InterstitialAd`. Cap: none in the first 3 min, 4 min between ads (`src/config.ts`).
@@ -586,6 +642,7 @@ DB = {
 - Native module ⇒ development build required (`npx expo run:android`, or EAS). `android/` and `ios/` are generated (Continuous Native Generation) and gitignored: configure through `app.json` only. Checks: `npx tsc --noEmit`, `npx expo lint`, `npx expo-doctor`, `npx expo export`.
 
 ## 10. Known caveats / gotchas
+- Water reflections: `waterSSR` ignores hits closer than 45 m, otherwise the player's own aircraft gives a dotted reflection (the sea still mirrors it through `MIR`).
 - Audio in headless Edge: `AudioContext` runs with `--autoplay-policy=no-user-gesture-required`, so `Snd.level()` can verify that each engine type produces sound and follows the throttle. `requestAnimationFrame` does not run, so call `Snd.update()` / `crashTick` / `fxUpdate` yourself (`setInterval`). Taps on the phone controls were tested through DevTools mobile emulation; with the software renderer, stub `renderer.render` while sending touch events or they starve. Nothing here was tuned by ear: levels were only measured.
 - Terrain blocks many straight-in approaches (the survey probe measures clearance under a 3° path): on Vallée, VAL 36 is clear only within about 4.7 km (an 800 m ridge beyond), VAL 18 is cut by a 193 m hill at 2.8 km; LAC, NOR, SUD, EST and COT are clear from the south, CIM from the north; Hautes-Alpes has almost no clear straight-in approach. Place air-start lessons and scripted approaches inside the clear zone.
 - The main script resets `settings.ac` to 'sirocco' when the saved id is unknown, because jets are defined later. The extension restores the saved jet from `Store.load()`.
@@ -597,9 +654,9 @@ DB = {
 - Scenery must go in `worldGroup` (not `scene`), or it survives map changes and leaks.
 - `surfaceAt` and `deckAt` return shared objects (`SURF`, `DK`); copy the fields before calling them again.
 - Map generation is synchronous: ~70 ms for heights, plus the color map (~0.2 s at 1024 px, more at 2048), plus the cities (the Métropole has ~10 000 buildings). In software rendering (SwiftShader) a full `loadMap` takes 0.75–1.5 s. `switchMap` shows `#loading` first.
-- Realism pass (colour management, sky/fog, clouds, water, terrain detail, vegetation, glass, airports): draw calls equal or lower than before (headless, one frame near an airport: Élevé 150–231 vs 175–244, Bas 114–162 vs 115–157), map loads unchanged; startup ~+1 s in SwiftShader (mostly compiling the richer shaders). Per-pixel cost is higher (terrain HQ ≈ 16 texture fetches, PBR water and glass); dynamic resolution absorbs it. Before/after screenshots: a fixed shot set rendered headless (`probe_shot2.js` / `shots.ps1` in the scratchpad).
+- First realism pass, before §4b (colour management, sky/fog, clouds, water, terrain detail, vegetation, glass, airports): draw calls equal or lower than before (headless, one frame near an airport: Élevé 150–231 vs 175–244, Bas 114–162 vs 115–157), map loads unchanged; startup ~+1 s in SwiftShader (mostly compiling the richer shaders). Per-pixel cost is higher (terrain HQ ≈ 16 texture fetches, PBR water and glass); dynamic resolution absorbs it. Before/after screenshots: a fixed shot set rendered headless (`probe_shot2.js` / `shots.ps1` in the scratchpad).
 - City materials and geometries (`MAT.bldgOffice`, `MAT.bldgFlat`, `MAT.roof`, `MAT.park`, `MAT.parkTree`, `MAT.cg_*`, `GEO.bldg`, `GEO.roof`, `GEO.parkTree`) are created once by `cityMats()` and kept across maps; each city's instanced meshes use geometry clones (disposed with the map).
-- Enemy units, bullets and missiles ignore buildings (combat only runs on Vallée, whose towns are away from the mission areas).
+- Enemy units and their bullets and missiles ignore buildings (combat only runs on Vallée, whose towns are away from the mission areas).
 - Headless Edge does not run requestAnimationFrame. Test physics by calling `physicsStep(1/120)` in a loop.
 - `GFX`, `GPU` and `DB` are read before `init()`. `DYN` is declared next to `animate` and must exist before `init()` runs.
 - `center(e)` and the temp vectors are shared; clone them before storing.
