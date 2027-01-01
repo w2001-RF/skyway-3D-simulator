@@ -42,6 +42,8 @@ Site files next to `index.html` (static, served by GitHub Pages; the game never 
 - `og-image.png` (1200×630 share image: Métropole skyline + title), `hero.png` (same shot without text, guide header).
 - `sitemap.xml`, `robots.txt`.
 - `mobile/`: Expo SDK 58 app (see §9d and `mobile/README.md`).
+- `desktop/`: offline Windows app (Electron, see §9f and `desktop/README.md`).
+- `README.md`: project page for players and developers (French).
 
 ## 3. Conventions (critical, easy to break)
 **Axes and headings**
@@ -660,6 +662,13 @@ DB = {
 - `src/config.ts`: `GAME_URL`, production ad unit IDs (empty = Google test units, always test units in `__DEV__`). `app.json` holds the AdMob App IDs (currently Google's public test IDs), the bundle ID `io.github.w2001rf.skyway`, and the plugin config.
 - Tilt steering uses the page's own `deviceorientation` code inside the WebView (no native sensor bridge).
 - Native module ⇒ development build required (`npx expo run:android`, or EAS). `android/` and `ios/` are generated (Continuous Native Generation) and gitignored: configure through `app.json` only. Checks: `npx tsc --noEmit`, `npx expo lint`, `npx expo-doctor`, `npx expo export`.
+
+## 9f. Desktop app (`desktop/`, Electron, Windows x64)
+- `index.html` stays the only source. `scripts/prepare.js` copies it with `guide.html` and `privacy.html` into `desktop/www/` (generated, gitignored) and swaps every CDN URL for a file in `www/vendor/` (three r128, the two example scripts, Trystero bundled by esbuild, woff2 fonts). Each swap must match exactly once, or the build stops: **after changing a CDN URL, or the `olLink` line of the online extension, update `PAGES` in `prepare.js`**.
+- `main.js` serves `www/` at `app://skyway/` (secure, stable origin: localStorage, microphone, ES modules) with a CSP that blocks every remote resource except `wss:` (online mode). No ads (AdSense only starts over `https:`). « Copier le lien » gives the website URL.
+- F11 = full screen (remembered in `userData/window.json`). Hidden or covered window: the flight pauses and `Snd.ctx` is suspended, except online. Guide and privacy open in a second window, web links in the browser.
+- Release: push a tag `desktop-vX.Y.Z` equal to `version` in `desktop/package.json`; `.github/workflows/desktop-release.yml` builds the installer and the portable exe and publishes the GitHub release with `RELEASE_NOTES.md`. The files are not signed (SmartScreen warning).
+- Testing: start the exe with `--remote-debugging-port`, a throwaway `--user-data-dir`, and `--disable-features=CalculateNativeWinOcclusion` (a covered window gets no `requestAnimationFrame`).
 
 ## 10. Known caveats / gotchas
 - The help panel starts closed when the window is under 950 px high (it would cover the instruments); H or « Commandes » opens it.
