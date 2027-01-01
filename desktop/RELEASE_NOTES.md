@@ -1,5 +1,14 @@
 SKYWAY, le simulateur de vol 3D, à installer sur un PC Windows. Le jeu fonctionne **sans internet** ; seul le mode « En ligne » a besoin d'une connexion. Gratuit et sans publicité.
 
+## Nouveautés de la 1.1.0
+- **Six véhicules à conduire** : voiture, sportive, SUV, pick-up, Hummer et Hummer armé.
+- **Des villes vivantes et plus grandes** : circulation, feux tricolores, piétons, rues éclairées la nuit.
+- **Tout le décor réagit aux tirs** : bombes, missiles et balles marquent ou détruisent bâtiments, voitures, arbres, rochers, hangars et tours de contrôle, et creusent des cratères.
+- **Choix des appareils plus simple** : catégories repliables et recherche (touche **T**).
+- **Avion de ligne remodelé**, avec un poste de pilotage aux écrans animés.
+
+Pour mettre à jour, lancez la nouvelle installation : elle remplace la précédente et garde vos records.
+
 ## Télécharger
 - **SKYWAY-Installation** : installe le jeu avec ses raccourcis (conseillé).
 - **SKYWAY-Portable** : se lance directement, sans installation.

@@ -848,18 +848,143 @@
       vertical-align: -1px
     }
 
-    .acgrid {
+    .aclist {
       flex: 1;
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 10px
+      min-width: 0
     }
 
-    .acsep {
-      grid-column: 1 / -1;
-      margin: 10px 2px 0;
-      font-size: 15px;
-      letter-spacing: .04em
+    .acbar {
+      position: sticky;
+      top: 0;
+      z-index: 3;
+      display: flex;
+      gap: 8px;
+      padding: 4px 0 10px;
+      background: linear-gradient(#0e151d 82%, rgba(14, 21, 29, 0))
+    }
+
+    .acbar input {
+      flex: 1;
+      min-width: 0;
+      height: 40px;
+      padding: 0 14px;
+      font: inherit;
+      font-size: 16px;
+      color: var(--txt);
+      background: rgba(255, 255, 255, .06);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      outline: none
+    }
+
+    .acbar input:focus-visible {
+      border-color: var(--cyan)
+    }
+
+    .acbar .btn {
+      white-space: nowrap
+    }
+
+    .acg {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      margin-bottom: 8px;
+      overflow: hidden
+    }
+
+    .acgh {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      min-height: 46px;
+      padding: 8px 14px;
+      font: inherit;
+      font-size: 16px;
+      text-align: left;
+      color: var(--txt);
+      background: rgba(255, 255, 255, .04);
+      border: 0;
+      cursor: pointer;
+      touch-action: manipulation
+    }
+
+    .acgh:hover {
+      background: rgba(255, 255, 255, .08)
+    }
+
+    .acgh:focus-visible {
+      outline: 2px solid var(--cyan);
+      outline-offset: -2px
+    }
+
+    .acgh svg {
+      flex: none;
+      width: 12px;
+      height: 12px;
+      transition: transform .28s cubic-bezier(.3, .7, .2, 1)
+    }
+
+    .acg.open .acgh svg {
+      transform: rotate(90deg)
+    }
+
+    .acgh b {
+      flex: 1;
+      font-weight: 600
+    }
+
+    .acgh i {
+      font-style: normal;
+      font-size: 13px;
+      color: var(--cyan)
+    }
+
+    .acgh em {
+      font-style: normal;
+      font-size: 13px;
+      color: var(--mute);
+      min-width: 1.4em;
+      text-align: right
+    }
+
+    .acgb {
+      display: grid;
+      grid-template-rows: 0fr;
+      visibility: hidden;
+      transition: grid-template-rows .3s cubic-bezier(.3, .7, .2, 1), visibility 0s .3s
+    }
+
+    .acg.open .acgb {
+      grid-template-rows: 1fr;
+      visibility: visible;
+      transition-delay: 0s
+    }
+
+    .acgc {
+      min-height: 0;
+      overflow: hidden
+    }
+
+    .acgi {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr));
+      gap: 10px;
+      padding: 10px
+    }
+
+    .acg[hidden],
+    .accard[hidden],
+    #acNone[hidden] {
+      display: none
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+
+      .acgb,
+      .acgh svg {
+        transition: none
+      }
     }
 
     body.car .fly,
@@ -1827,10 +1952,6 @@
       .wxpanel {
         width: auto
       }
-
-      .acgrid {
-        grid-template-columns: 1fr
-      }
     }
 
     @media (max-width:820px) {
@@ -2082,7 +2203,13 @@
         <h2>Avions, véhicules & météo</h2><button class="x" data-close>✕</button>
       </div>
       <div class="acwrap">
-        <div class="acgrid" id="acGrid"></div>
+        <div class="aclist">
+          <div class="acbar"><input type="search" id="acFind" placeholder="Rechercher : F-35, hydravion, voiture…"
+              aria-label="Rechercher un avion ou un véhicule" autocomplete="off" spellcheck="false"><button class="btn"
+              id="acFold">Tout déplier</button></div>
+          <div id="acGrid"></div>
+          <p class="hint" id="acNone" hidden>Aucun appareil ne correspond à cette recherche.</p>
+        </div>
         <aside class="wxpanel">
           <span class="lbl">Heure</span>
           <div class="seg" id="envTime"></div>
@@ -4029,7 +4156,7 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
     function forestCell() {
       const f = FST.pool.pop(); if (f) return f;
       const im = new THREE.InstancedMesh(new THREE.BufferGeometry(), FST.mat, FST.CAP); im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(FST.CAP * 3), 3);
-      im.castShadow = im.receiveShadow = true; im.userData.veg = true; worldGroup.add(im); return { im, geo: {} };
+      im.castShadow = im.receiveShadow = true; im.userData.veg = im.userData.forest = true; worldGroup.add(im); return { im, geo: {} };
     }
     const _fm = new THREE.Matrix4(), _fp = new THREE.Vector3(), _fq = new THREE.Quaternion(), _fs = new THREE.Vector3(), _fc = new THREE.Color();
     function forestFill(cx, cz) {
@@ -4047,7 +4174,7 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
       const sp = new THREE.Sphere(new THREE.Vector3(x0 + C / 2, (y0 + y1) / 2 + 7, z0 + C / 2), Math.hypot(C * 0.72, (y1 - y0) / 2 + 14)), nk = kind + P.trunk, fk = 'far' + nk;
       const gn = VEG.geo[nk] || (VEG.geo[nk] = vegGeometry(kind, P.trunk)), gf = VEG.geo[fk] || (VEG.geo[fk] = vegFar(kind, P.trunk));
       f.near = f.geo['n' + kind] || (f.geo['n' + kind] = shareGeo(gn)); f.far = f.geo['f' + kind] || (f.geo['f' + kind] = shareGeo(gf)); f.near.boundingSphere = f.far.boundingSphere = sp; f.x = sp.center.x; f.z = sp.center.z;
-      im.count = n; im.visible = true; im.geometry = f.far; im.instanceMatrix.needsUpdate = im.instanceColor.needsUpdate = true; return f;
+      im.count = n; f.cx = cx; f.cz = cz; IMP.onForest(f); im.visible = true; im.geometry = f.far; im.instanceMatrix.needsUpdate = im.instanceColor.needsUpdate = true; return f;
     }
     const _tc = new THREE.Color();
     function updateVegetation() {
@@ -4407,7 +4534,7 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
         const g = new THREE.Group(), top = new THREE.Group(); g.position.set(x, c.y, z); top.position.y = h; mesh(lattice(h, 3, false), yellow, g);
         mesh(lattice(42, 3, true).concat(lattice(15, 3, true).map(q => q.translate(0, 0, -15)), [bar(V(0, 0, 0), V(0, 8, 0), 0.3), bar(V(0, 8, 0), V(0, 0.8, 36), 0.06), bar(V(0, 8, 0), V(0, 0.8, -14), 0.06)]), yellow, top);
         mesh([new THREE.BoxGeometry(2.6, 2.4, 3.4).translate(0, -1.6, -13)], dark, top); mesh([new THREE.BoxGeometry(1.8, 2, 2).translate(1.7, -0.6, 1)], white, top); mesh([bar(V(0, 0, 26), V(0, -h * 0.45, 26), 0.05), new THREE.BoxGeometry(1.6, 0.9, 1.6).translate(0, -h * 0.45, 26)], dark, top);
-        g.add(top); worldGroup.add(g); aidPoints(worldGroup, [x, c.y + h + 9, z], MAT.obst, 0xff2a1a); CL.anim.push({ o: top, k: 'crane', ph: x * 0.01 });
+        g.add(top); worldGroup.add(g); IMP.reg({ x, z, y: c.y, ang: 0, hw: 1.6, hd: 1.6, h: h + 8, hp: 40, col: '#e8a820', mode: 'chute', objs: [g, aidPoints(worldGroup, [x, c.y + h + 9, z], MAT.obst, 0xff2a1a)] }); CL.anim.push({ o: top, k: 'crane', ph: x * 0.01 });
       }
       if (c.wheel) {
         const [x, z] = c.wheel, R = 27, g = new THREE.Group(), w = new THREE.Group(), cy = R + 5; g.position.set(x, c.y, z); g.rotation.y = c.g.ang; w.position.y = cy;
@@ -4416,7 +4543,7 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
         const nl = 72, lp = new Float32Array(nl * 3), lc = new Float32Array(nl * 3), cc = new THREE.Color(); for (let i = 0; i < nl; i++) { const a = i / nl * 6.2832; lp.set([Math.cos(a) * R, Math.sin(a) * R, 1.9], i * 3); cc.setHSL(i / nl * 3 % 1, 0.9, 0.6).toArray(lc, i * 3); }
         const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.BufferAttribute(lp, 3)); lg.setAttribute('color', new THREE.BufferAttribute(lc, 3)); const pts = new THREE.Points(lg, new THREE.PointsMaterial({ size: 2.4, map: TEX.glow || null, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); w.add(pts);
         const cab = new THREE.InstancedMesh(new THREE.CylinderGeometry(1.15, 1, 2.1, 10).translate(0, -1.5, 0), new THREE.MeshLambertMaterial({ color: 0xffffff }), 18); cab.frustumCulled = false; cab.castShadow = true; for (let i = 0; i < 18; i++) cab.setColorAt(i, cc.setHSL(i / 6 % 1, 0.65, 0.5));
-        g.add(w, cab); worldGroup.add(g); CL.anim.push({ o: w, k: 'wheel', cab, R, cy, pts });
+        g.add(w, cab); worldGroup.add(g); IMP.reg({ x, z, y: c.y, ang: c.g.ang, hw: R, hd: 3, h: cy + R, hp: 110, col: '#e9edf2', mode: 'chute', objs: [g] }); CL.anim.push({ o: w, k: 'wheel', cab, R, cy, pts });
       }
     }
     const _lm = new THREE.Matrix4(), _lp = new THREE.Vector3(), _lq = new THREE.Quaternion(), _ls = new THREE.Vector3(1, 1, 1), _lc = new THREE.Color();
@@ -4445,8 +4572,8 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
         for (const ax of [0, 1]) {
           const a0 = ax ? cu : cv, b0 = ax ? cv : cu;
           for (let k = Math.ceil((b0 - RL) / B); k <= (b0 + RL) / B; k++) {
-            if (ml) for (let n = Math.ceil((a0 - RL) / 27.5); n <= (a0 + RL) / 27.5 && nl < ml; n++) { const a = (n + 0.5) * 27.5, e = Math.abs(a - Math.round(a / B) * B); if (e < hw + 4 || !streetAt(g, ax, k, Math.floor(a / B))) continue; for (const s of [-1, 1]) if (nl < ml) CL.lamp.setMatrixAt(nl++, ax ? pose(a, k * B + s * (hw + 0.5), s > 0 ? -Math.PI / 2 : Math.PI / 2) : pose(k * B + s * (hw + 0.5), a, s > 0 ? 0 : Math.PI)); }
-            if (hw >= 6) for (let n = Math.ceil((a0 - RL) / 7.2); n <= (a0 + RL) / 7.2; n++) { const a = n * 7.2, e = Math.abs(a - Math.round(a / B) * B); if (e < hw + 9 || !streetAt(g, ax, k, Math.floor(a / B))) continue; for (const s of [-1, 1]) { const h = cellHash(n * 2 + ax, k, s + 9); if (h < 0.52 && CL.parked.length < mk) { const o = s * (hw - 1.25), u = ax ? a : k * B + o, v = ax ? k * B + o : a, [x, z] = g.W(u, v); CL.parked.push({ x, z, u, v, ty: h < 0.28 ? 0 : h < 0.4 ? 1 : h < 0.47 ? 2 : 3, col: CAR_COLS[Math.floor(h * 977) % CAR_COLS.length], yaw: g.ang + (ax ? Math.PI / 2 : 0) + (h * 31 % 1 < 0.5 ? Math.PI : 0) }); } } }
+            if (ml) for (let n = Math.ceil((a0 - RL) / 27.5); n <= (a0 + RL) / 27.5 && nl < ml; n++) { const a = (n + 0.5) * 27.5, e = Math.abs(a - Math.round(a / B) * B); if (e < hw + 4 || !streetAt(g, ax, k, Math.floor(a / B))) continue; for (const s of [-1, 1]) if (nl < ml) { const m = ax ? pose(a, k * B + s * (hw + 0.5), s > 0 ? -Math.PI / 2 : Math.PI / 2) : pose(k * B + s * (hw + 0.5), a, s > 0 ? 0 : Math.PI); if (!IMP.isDead(_lp.x, _lp.z)) CL.lamp.setMatrixAt(nl++, m); } }
+            if (hw >= 6) for (let n = Math.ceil((a0 - RL) / 7.2); n <= (a0 + RL) / 7.2; n++) { const a = n * 7.2, e = Math.abs(a - Math.round(a / B) * B); if (e < hw + 9 || !streetAt(g, ax, k, Math.floor(a / B))) continue; for (const s of [-1, 1]) { const h = cellHash(n * 2 + ax, k, s + 9); if (h < 0.52 && CL.parked.length < mk) { const o = s * (hw - 1.25), u = ax ? a : k * B + o, v = ax ? k * B + o : a, [x, z] = g.W(u, v); if (!IMP.isDead(x, z)) CL.parked.push({ x, z, u, v, ty: h < 0.28 ? 0 : h < 0.4 ? 1 : h < 0.47 ? 2 : 3, col: CAR_COLS[Math.floor(h * 977) % CAR_COLS.length], yaw: g.ang + (ax ? Math.PI / 2 : 0) + (h * 31 % 1 < 0.5 ? Math.PI : 0) }); } } }
           }
         }
         if (CL.lamp) {
@@ -4454,7 +4581,7 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
           for (let i = Math.ceil((cu - 170) / B); i <= (cu + 170) / B; i++) for (let j = Math.ceil((cv - 170) / B); j <= (cv + 170) / B; j++) for (const ax of [0, 1]) for (const s of [-1, 1]) {
             const k = ax ? j : i, q = ax ? i : j; if (nt >= 160 || !streetAt(g, ax, k, s > 0 ? q - 1 : q) || !(streetAt(g, 1 - ax, q, k) || streetAt(g, 1 - ax, q, k - 1))) continue;
             const r = rt(ax, s), back = -(hw + 1.4) * s, u = ax ? q * B + back + r[0] * (hw + 0.9) : k * B + r[0] * (hw + 0.9), v = ax ? k * B + r[1] * (hw + 0.9) : q * B + back, yaw = (ax ? Math.PI / 2 : 0) + (s > 0 ? Math.PI : 0), [x, z] = g.W(u, v), ya = g.ang + yaw;
-            CL.tl.setMatrixAt(nt, pose(u, v, yaw)); CL.sig.push({ ax, i, j, x: x + Math.sin(ya) * 0.12, z: z + Math.cos(ya) * 0.12 }); nt++;
+            if (IMP.isDead(x, z)) continue; CL.tl.setMatrixAt(nt, pose(u, v, yaw)); CL.sig.push({ ax, i, j, x: x + Math.sin(ya) * 0.12, z: z + Math.cos(ya) * 0.12 }); nt++;
           }
           CL.tl.count = nt; CL.tl.instanceMatrix.needsUpdate = true;
         }
@@ -4468,10 +4595,10 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
           if (tries-- <= 0) continue;
           const ax = Math.random() < 0.5 ? 0 : 1, [a0, b0] = zone(ax), k = Math.round((b0 + (Math.random() * 2 - 1) * R) / B), p = a0 + (Math.random() * 2 - 1) * R, s = Math.random() < 0.5 ? 1 : -1;
           if (!streetAt(g, ax, k, Math.floor(p / B)) || Math.hypot(p - a0, k * B - b0) < (CL.first ? 14 : R * 0.5) || Math.abs(p - Math.round(p / B) * B) < hw + 8 || CL.cars.some(q => q.on && q.ax === ax && q.k === k && q.s === s && Math.abs(q.p - p) < 14)) continue;
-          const h = Math.random(); Object.assign(a, { on: true, ax, k, s, p, v: 6, v0: 9 + Math.random() * 5, ty: h < 0.5 ? 0 : h < 0.72 ? 1 : h < 0.84 ? 2 : h < 0.94 || hw < 6 ? 3 : 4, col: CAR_COLS[Math.floor(Math.random() * CAR_COLS.length)], turn: null, hit: 0 });
+          const h = Math.random(); Object.assign(a, { on: true, ax, k, s, p, v: 6, v0: 9 + Math.random() * 5, ty: h < 0.5 ? 0 : h < 0.72 ? 1 : h < 0.84 ? 2 : h < 0.94 || hw < 6 ? 3 : 4, col: CAR_COLS[Math.floor(Math.random() * CAR_COLS.length)], turn: null, hit: 0, hp: undefined });
           if (a.ty === 4) a.col = '#e9edf2';
         }
-        const len = CL.types[a.ty].sp.L; let vt = a.v0, u, v, yaw;
+        const len = CL.types[a.ty].sp.L; let vt = CL.fearT > simT ? a.v0 * 1.6 : a.v0, u, v, yaw;
         const brake = d => { vt = Math.min(vt, d <= 0 ? 0 : Math.sqrt(7 * d)); };
         const dirU = a.ax ? a.s : 0, dirV = a.ax ? 0 : a.s, r = rt(a.ax, a.s);
         if (a.hit > 0) { a.hit -= dt; vt = 0; }
@@ -4511,7 +4638,7 @@ vec3 ACESFilmicToneMapping( vec3 color ) {
         let n = 0, tr = 12; const RP = 150, low = cam.y - c.y < 160, side = B - g.st - 3.2;
         if (low) for (const p of CL.peds) {
           if (!p.on) { if (tr-- <= 0) continue; const i = Math.floor((cu + (Math.random() * 2 - 1) * RP) / B), j = Math.floor((cv + (Math.random() * 2 - 1) * RP) / B); if (!g.has.has(i + ',' + j)) continue; Object.assign(p, { on: true, i, j, q: Math.random() * side * 4, s: Math.random() < 0.5 ? 1 : -1, v: 1.1 + Math.random() * 0.6, off: Math.random() * 1.4, o: 0, h: 0.9 + Math.random() * 0.18, ph: Math.random() * 6, col: ['#b8433a', '#3c5a8a', '#e6e2d8', '#3a3f45', '#c9a04a', '#557a4c', '#7d4f86', '#9aa2aa'][Math.floor(Math.random() * 8)] }); }
-          p.q = (p.q + p.s * p.v * dt + side * 4) % (side * 4); p.ph += p.v * dt * 4.6;
+          const pv2 = CL.fearT > simT ? p.v * 3.4 : p.v; p.q = (p.q + p.s * pv2 * dt + side * 4) % (side * 4); p.ph += pv2 * dt * 4.6;
           const e = Math.floor(p.q / side), t = p.q % side - side / 2, d = side / 2 - p.off - p.o, [lu, lv, fu, fv] = e === 0 ? [t, -d, 1, 0] : e === 1 ? [d, t, 0, 1] : e === 2 ? [-t, d, -1, 0] : [-d, -t, 0, -1], u = (p.i + 0.5) * B + clamp(lu, -d, d), v = (p.j + 0.5) * B + clamp(lv, -d, d);
           const near = onG && Math.hypot(u - pu - pfu * S.roll * 0.5, v - pv - pfv * S.roll * 0.5) < 5 && Math.abs(S.roll) > 2; p.o += clamp((near ? 4 : 0) - p.o, -1.2 * dt, 7 * dt);
           if (Math.hypot(u - cu, v - cv) > RP + 30) { p.on = false; continue; }
@@ -4888,7 +5015,7 @@ if (L.tree.length) {
       VEG.lod.length = 0;
       if (worldGroup) { scene.remove(worldGroup); disposeWorld(worldGroup); }
       worldGroup = new THREE.Group(); scene.add(worldGroup);
-      RWY_GLOW.length = 0; socks.length = 0; AIDS.length = 0; AP_DETAIL.length = 0; ILS.ap = null;
+      RWY_GLOW.length = 0; socks.length = 0; AIDS.length = 0; AP_DETAIL.length = 0; IMP.clear(); ILS.ap = null;
       buildTerrain(); buildWater(); buildLakes(); buildFields(); buildTrees();
       AIRPORTS.forEach(a => a.carrier ? buildCarrier(a) : buildAirport(a));
       buildCities();
@@ -4920,7 +5047,7 @@ if (L.tree.length) {
       const p = toWorld(ap, 25, -200);
       const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 8, 6), new THREE.MeshLambertMaterial({ color: 0xdddddd }));
       pole.position.set(p.x, ap.y + 4, p.z); pole.castShadow = true; worldGroup.add(pole);
-      const pivot = new THREE.Group(); pivot.position.set(p.x, ap.y + 7.6, p.z); worldGroup.add(pivot);
+      const pivot = new THREE.Group(); pivot.position.set(p.x, ap.y + 7.6, p.z); worldGroup.add(pivot); IMP.reg({ x: p.x, z: p.z, y: ap.y, ang: 0, hw: 0.5, hd: 0.5, h: 9, hp: 8, col: '#dddddd', objs: [pole, pivot] });
       const inner = new THREE.Group(); pivot.add(inner);
       const mat = new THREE.MeshLambertMaterial({ color: 0xff7a1a, side: THREE.DoubleSide });
       const sock = new THREE.Mesh(new THREE.ConeGeometry(0.9, 4, 10, 1, true), mat);
@@ -4950,14 +5077,13 @@ if (L.tree.length) {
       for (let z = -L / 2; z <= L / 2; z += 40) for (const s of [-1, 1]) edge.push(new THREE.Matrix4().makeTranslation(s * (W / 2 + 1.5), 0.3, z));
       for (const e of [-1, 1]) for (let x = -W / 2; x <= W / 2; x += 3) thr.push(new THREE.Matrix4().makeTranslation(x, 0.3, e * (L / 2 + 2)));
       instanced(GEO.unitPlane, MAT.paint, paint, g);
-      instanced(GEO.light, MAT.edgeLight, edge, g);
-      instanced(GEO.light, MAT.thrLight, thr, g);
+      const imE = instanced(GEO.light, MAT.edgeLight, edge, g), imT = instanced(GEO.light, MAT.thrLight, thr, g);
       {
         const p = [], c = [], put = (list, hex) => { const k = new THREE.Color(hex); for (const m of list) { p.push(m.elements[12], m.elements[13] + 0.4, m.elements[14]); c.push(k.r, k.g, k.b); } };
         put(edge, 0xffd890); put(thr, 0x50ff80);
         for (const e of [-1, 1]) for (let d = 30; d <= 300; d += 30) put([new THREE.Matrix4().makeTranslation(0, 1.6, e * (L / 2 + d))], 0xfff4dc);
         const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); gg.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
-        const o = new THREE.Points(gg, MAT.rwyGlow); o.onBeforeRender = () => { }; g.add(o); RWY_GLOW.push(o);
+        const o = new THREE.Points(gg, MAT.rwyGlow); o.onBeforeRender = () => { }; g.add(o); RWY_GLOW.push(o); IMP.regProps(ap, imE, edge, 'feu', o); IMP.regProps(ap, imT, thr, 'feu', o, edge.length);
       }
       // PAPI : 4 feux à gauche du point d'aboutissement de chaque sens, blancs au-dessus de leur angle, rouges en dessous
       // (sur le plan de 3° : 2 rouges côté piste, 2 blancs). Le plus proche de la piste est réglé le plus haut.
@@ -4965,18 +5091,19 @@ if (L.tree.length) {
       for (const e of [-1, 1]) {
         const z = e * (L / 2 - PAPI_IN), pos = [];
         for (let i = 0; i < 4; i++) { const x = -e * (W / 2 + 14 + i * 9); boxes.push(new THREE.Matrix4().makeTranslation(x, 0.45, z)); pos.push(x, 1.1, z); }
-        AIDS.push({ kind: 'papi', ap, e, x: -e * (W / 2 + 27.5), y: ap.y + 1.1, z, ang: [3.5, 3.17, 2.83, 2.5].map(a => a * DEG), pts: aidPoints(g, pos, MAT.aidPts, 0xff2a1a) });
+        AIDS.push({ kind: 'papi', lamps: [{}, {}, {}, {}], ap, e, x: -e * (W / 2 + 27.5), y: ap.y + 1.1, z, ang: [3.5, 3.17, 2.83, 2.5].map(a => a * DEG), pts: aidPoints(g, pos, MAT.aidPts, 0xff2a1a) });
       }
-      instanced(GEO.aidBox, MAT.aidBox, boxes, g);
+      const papis = AIDS.slice(-2); IMP.regProps(ap, instanced(GEO.aidBox, MAT.aidBox, boxes, g), boxes, 'papi', null, 0, i => papis[i >> 2].lamps[i & 3]);
       const concrete = new THREE.MeshLambertMaterial({ color: 0xd9d4c7 });
       const glass = new THREE.MeshStandardMaterial({ color: 0x4f86b8, roughness: 0.15, metalness: 0.6 });
       const add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; g.add(m); return m; };
-      add(new THREE.CylinderGeometry(2.5, 3, 22, 10), concrete, -45, 11, 120);
-      add(new THREE.CylinderGeometry(4.5, 4, 4, 10), glass, -45, 24, 120);
-      add(new THREE.CylinderGeometry(5, 5, 0.6, 10), concrete, -45, 26.3, 120);
-      add(new THREE.BoxGeometry(40, 14, 30), new THREE.MeshLambertMaterial({ color: 0x8a9099 }), -62, 7, -150);
-      add(new THREE.BoxGeometry(42, 1, 32), new THREE.MeshLambertMaterial({ color: 0x5b6470 }), -62, 14.5, -150);
-      add(new THREE.BoxGeometry(0.4, 10, 22), new THREE.MeshLambertMaterial({ color: 0x3b4048 }), -41.9, 5, -150);
+      const tower = new THREE.Group(); tower.position.set(-45, 0, 120); g.add(tower);      // groupe : la tour peut basculer d'un bloc
+      tower.add(add(new THREE.CylinderGeometry(2.5, 3, 22, 10), concrete, 0, 11, 0), add(new THREE.CylinderGeometry(4.5, 4, 4, 10), glass, 0, 24, 0), add(new THREE.CylinderGeometry(5, 5, 0.6, 10), concrete, 0, 26.3, 0));
+      IMP.regAp(ap, -45, 120, 4, 4, 27, 45, '#d9d4c7', [tower], 'chute');
+      const hang = [add(new THREE.BoxGeometry(40, 14, 30), new THREE.MeshLambertMaterial({ color: 0x8a9099 }), -62, 7, -150),
+      add(new THREE.BoxGeometry(42, 1, 32), new THREE.MeshLambertMaterial({ color: 0x5b6470 }), -62, 14.5, -150),
+      add(new THREE.BoxGeometry(0.4, 10, 22), new THREE.MeshLambertMaterial({ color: 0x3b4048 }), -41.9, 5, -150)];
+      IMP.regAp(ap, -62, -150, 20, 15, 15, 90, '#8a9099', hang);
       // Détails (gomme, rampe d'approche, hangar arrondi, aérogare) : groupe masqué au-delà de 3,5 km (updateAirportLOD)
       const det = new THREE.Group(); g.add(det); AP_DETAIL.push({ g: det, ap });
       // Dépôts de gomme : 260 m après chaque seuil, sur les 2/3 centraux de la piste (1 maillage, 2 quads)
@@ -4997,18 +5124,18 @@ if (L.tree.length) {
           const z = e * (L / 2 + d), xs = d === 150 ? [-12, -9, -6, -3, 0, 3, 6, 9, 12] : [-1.5, 0, 1.5];
           for (const x of xs) { lights.push(new THREE.Matrix4().makeTranslation(x, 1.6, z)); poles.push(new THREE.Matrix4().compose(new THREE.Vector3(x, 0.7, z), new THREE.Quaternion(), new THREE.Vector3(0.25, 3, 0.25))); }
         }
-        instanced(GEO.light, MAT.alsLight, lights, det);
-        instanced(GEO.light, MAT.aidBox, poles, det);
+        IMP.regProps(ap, instanced(GEO.light, MAT.alsLight, lights, det), lights, 'rampe'); IMP.regProps(ap, instanced(GEO.light, MAT.aidBox, poles, det), poles, 'mât');
       }
       // Hangar arrondi en tôle et petite aérogare vitrée (façade des villes)
-      det.add(add(new THREE.CylinderGeometry(13, 13, 34, 20, 1, true, 0, Math.PI).rotateX(Math.PI / 2).rotateZ(Math.PI / 2), MAT.hangarMetal, -70, 0, -95));   // voûte, axe nord-sud
+      const arch = add(new THREE.CylinderGeometry(13, 13, 34, 20, 1, true, 0, Math.PI).rotateX(Math.PI / 2).rotateZ(Math.PI / 2), MAT.hangarMetal, -70, 0, -95);   // voûte, axe nord-sud
       const ends = [new THREE.CircleGeometry(13, 20, 0, Math.PI).translate(0, 0, 17), new THREE.CircleGeometry(13, 20, 0, Math.PI).translate(0, 0, -17)];
-      det.add(add(BGU ? BGU.mergeBufferGeometries(ends) : ends[0], new THREE.MeshLambertMaterial({ color: 0x4a5058, side: THREE.DoubleSide }), -70, 0, -95));
+      const pig = add(BGU ? BGU.mergeBufferGeometries(ends) : ends[0], new THREE.MeshLambertMaterial({ color: 0x4a5058, side: THREE.DoubleSide }), -70, 0, -95);
+      det.add(arch, pig); IMP.regAp(ap, -70, -95, 13, 17, 11, 60, '#9aa2aa', [arch, pig]);
       cityMats();
       const term = new THREE.InstancedMesh(GEO.bldg, MAT.bldgOffice, 1);
       term.setMatrixAt(0, new THREE.Matrix4().compose(new THREE.Vector3(-70, 0, -215), new THREE.Quaternion(), new THREE.Vector3(18, 9, 46)));
       term.setColorAt(0, new THREE.Color(0xd6e2ec));                                    // même matériau que les tours : instanceColor obligatoire (r128)
-      term.castShadow = term.receiveShadow = true; det.add(term);
+      term.castShadow = term.receiveShadow = true; det.add(term); IMP.regAp(ap, -70, -215, 9, 23, 9, 80, '#b9c4cc', [term]);
       worldGroup.add(g);
       buildWindsock(ap);
     }
@@ -5106,6 +5233,7 @@ if (L.tree.length) {
       geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
       const o = new THREE.Points(geo, mat); o.renderOrder = 2; parent.add(o); return o;
     }
+    const PAPI_X = new THREE.Color(0, 0, 0);
     function updateLandingAids() {
       const cx = camera.position.x, cy = camera.position.y, cz = camera.position.z;
       for (const A of AIDS) {
@@ -5114,7 +5242,7 @@ if (L.tree.length) {
         if (!A.pts.visible) continue;
         if (A.kind === 'papi') {
           const el = Math.atan2(cy - A.y, Math.hypot(p.lx - A.x, p.lz - A.z)), c = A.pts.geometry.attributes.color;
-          for (let i = 0; i < 4; i++) (el > A.ang[i] ? PAPI_W : PAPI_R).toArray(c.array, i * 3);
+          for (let i = 0; i < 4; i++) (A.lamps[i].dead ? PAPI_X : el > A.ang[i] ? PAPI_W : PAPI_R).toArray(c.array, i * 3);
           c.needsUpdate = true;
         } else {
           const dev = (Math.atan2(cy - DECK_Y, Math.hypot(p.lx, p.lz - CV.TDZ)) - 3.5 * DEG) / (0.75 * DEG), c = A.ball.geometry.attributes.color;
@@ -7365,15 +7493,13 @@ if (L.tree.length) {
       });
     }
     const particleGeo = new THREE.IcosahedronGeometry(1, 0);
-    function explode(p) {
-      for (let i = 0; i < 40; i++) {
-        const fire = i < 24;
-        const m = new THREE.Mesh(particleGeo, new THREE.MeshBasicMaterial({ color: fire ? (Math.random() < .5 ? 0xffa53a : 0xff5a1f) : 0x444444, transparent: true, depthWrite: false }));
-        m.position.copy(p); scene.add(m);
-        const v = new THREE.Vector3(Math.random() - .5, Math.random() * .8 + .2, Math.random() - .5).normalize().multiplyScalar(fire ? rnd(8, 22) : rnd(3, 8));
-        const life = fire ? rnd(1, 1.6) : rnd(2.5, 4);
-        particles.push({ m, v, life, max: life, grow: fire ? 3 : 6 });
-      }
+    // Explosion de bombe, de missile ou d'appareil : éclair, boule de feu et fumée en particules (réserves FXG)
+    function explode(p, sc = 0.7) {
+      fxInit(); const F = FXG.fire, M = FXG.smoke, v = _wv, k = GFX.id === 'low' ? 0.5 : 1;
+      F.add(p.x, p.y + 1.5, p.z, 0, 1, 0, 0.26, 8 + 12 * sc, 24 + 26 * sc, [1, 0.92, 0.7], [1, 0.55, 0.2], 0.4, 0, 0);
+      for (let i = 0; i < (34 + 40 * sc) * k; i++) { v.set(rnd(-1, 1), rnd(-0.15, 1), rnd(-1, 1)).normalize().multiplyScalar(rnd(4, 20) * (0.5 + sc)); F.add(p.x + rnd(-1, 1), p.y + rnd(0, 2), p.z + rnd(-1, 1), v.x, v.y + 3, v.z, rnd(0.5, 1.3), 2 + 3 * sc, 8 + 8 * sc, WS_COL.fire0, WS_COL.fire1, 0.28, 1.6, 2.4); }
+      for (let i = 0; i < (16 + 18 * sc) * k; i++) { v.set(rnd(-1, 1), rnd(-0.1, 1), rnd(-1, 1)).normalize().multiplyScalar(rnd(25, 60) * (0.5 + sc)); F.add(p.x, p.y + 1, p.z, v.x, v.y, v.z, rnd(0.4, 1.2), 0.7, 0.2, [1, 0.95, 0.75], [1, 0.45, 0.1], 1, 0.9, 0, 12); }
+      for (let i = 0; i < (18 + 20 * sc) * k; i++) M.add(p.x + rnd(-2, 2), p.y + rnd(0.5, 3), p.z + rnd(-2, 2), rnd(-6, 6), rnd(3, 12), rnd(-6, 6), rnd(3.5, 8), 3, 12 + 12 * sc, WS_COL.smoke0, WS_COL.smoke1, 0.75, 0.9, 1.8);
     }
     function updateParticles(dt) {
       for (let i = particles.length - 1; i >= 0; i--) {
@@ -7713,7 +7839,7 @@ if (L.tree.length) {
 
       // ── Fracture : découpe irrégulière en nx × ny × nz blocs
       function fracture(b) {
-        const w = b.hw * 2, d = b.hd * 2, h = b.h, P = pool(b.cls);
+        IMP.unmark(b); const w = b.hw * 2, d = b.hd * 2, h = b.h, P = pool(b.cls);
         let nx = clamp(Math.round(w / 6), 2, 5), nz = clamp(Math.round(d / 6), 2, 5);
         while (nx * nz * h / 13 > PER && nx + nz > 4) if (nx >= nz) nx--; else nz--;
         const ny = clamp(Math.round(h / 4.5), 2, Math.max(2, Math.floor(PER / (nx * nz))));
@@ -7947,6 +8073,246 @@ if (L.tree.length) {
       // Collision avec un bâtiment entamé : seulement les blocs encore debout
       function solid(b, u, y, v, pad) { for (const c of b.fr.cells) if (c.ok && Math.abs(u - c.u) < c.sx / 2 + pad && Math.abs(v - c.v) < c.sz / 2 + pad && y > b.base + c.y - pad && y < b.base + c.y + c.sy + pad * 0.4) return true; return !!b.roof && !b.roof.gone && y > b.base + b.h; }
       return { hit, shatter, crater, tick, clear, repair, solid, cutModel, stat: () => ({ bodies: bodies.length, moving: bodies.filter(d => !d.rest).length, hurt: hurt.size, frags: frags.length, sinks: sinks.length, pools: Object.fromEntries(Object.entries(pools).map(([k, P]) => [k, P.hi - P.free.length])) }), CAP };
+    })();
+
+    // ════════════════════════ Impacts : tout le décor réagit aux armes ════════════════════════
+    // Complète DST (bâtiments des villes) : arbres et rochers, forêt proche, voitures, bus, réverbères, feux, installations d'aéroport, grues, grande roue,
+    // camion, porte-avions, sol et eau. IMP.blast suit chaque DST.hit ; IMP.probe dit ce qu'un projectile touche ; IMP.bullet traite une balle.
+    // Les piétons ne sont jamais touchés : ils s'enfuient. Tout est remis en état par DST.repair (missions) ou au changement de carte.
+    const IMP = (() => {
+      const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), TIER = { low: 0, medium: 1, high: 2, ultra: 3 }[GFX.id] ?? 1, CAP = [140, 260, 480, 800][TIER], NV = [0.4, 0.7, 1, 1.3][TIER];
+      const _m = new THREE.Matrix4(), _n = new THREE.Matrix4(), _q = new THREE.Quaternion(), _r = new THREE.Quaternion(), _a = V(), _b = V(), _s = V(), _c = new THREE.Color(), ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
+      let structs = [], props = [], veg = null, cells = new Map(), falls = [], topples = [], undo = [], felled = new Map(), dead = new Set(), park = new Map(), wrecks = [], fires = [], deb = null, bits = [], decals = {}, sndT = 0, leafT = 0;
+      const key = (x, z) => Math.round(x * 2) + ',' + Math.round(z * 2);
+      const near = (x, z) => clamp(1.3 / (1 + Math.hypot(camera.position.x - x, camera.position.z - z) / 350), 0.03, 1);
+      const noise = (o, p) => { if (sndT > 0) return; sndT = 0.05; const v = near(p.x, p.z); if (v > 0.05) Snd.burst(Object.assign({}, o, { vol: o.vol * v })); };
+      const save = (im, i) => { const m = new THREE.Matrix4(); im.getMatrixAt(i, m); let c = null; if (im.instanceColor) im.getColorAt(i, c = new THREE.Color()); undo.push([im, i, m, c]); return m; };
+      const set = (im, i, m) => { im.setMatrixAt(i, m); im.instanceMatrix.needsUpdate = true; };
+
+      // ── Nature du sol au point (x, z) : [matière, couleur de la poussière]
+      const DIRT = { herbe: [0.3, 0.22, 0.14], sable: [0.78, 0.67, 0.48], neige: [0.93, 0.95, 0.98], roche: [0.5, 0.47, 0.43], route: [0.34, 0.34, 0.35], pont: [0.3, 0.32, 0.34], eau: [0.9, 0.95, 1] };
+      function ground(x, z) {
+        const s = surfaceAt(x, z), y = s.y, sl = s.slope || 0; if (s.deck) return ['pont', y]; if (s.water) return ['eau', y];
+        for (const ap of AIRPORTS) if (!ap.carrier) { const p = toLocal(ap, x, z); if (Math.abs(p.lx) < 15.5 && Math.abs(p.lz) < 400 || p.lx > -43 && p.lx < -15 && p.lz > -195 && p.lz < -105) return ['route', y]; }
+        if (onRoad(x, z) === 1) return ['route', y];
+        const w = terrainSurface(y, sl, 0, sampleGrid(TER.WN, x, z), PALETTES[MAP.palette].desert); return [w[1] > 0.4 ? 'neige' : w[2] > 0.5 ? 'sable' : w[0] > 0.5 ? 'roche' : 'herbe', y];
+      }
+
+      // ── Éclats : blocs instanciés avec chute, rebond et repos (les plus anciens sont recyclés)
+      function debris(x, y, z, sx, sy, sz, col, v, spin = 4) {
+        if (!deb) { deb = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), MAT.impDeb || (MAT.impDeb = new THREE.MeshLambertMaterial({ color: 0xffffff })), CAP); deb.setColorAt(0, _c.set('#fff')); deb.count = 0; deb.n = 0; deb.frustumCulled = false; deb.castShadow = deb.receiveShadow = true; deb.instanceMatrix.setUsage(THREE.DynamicDrawUsage); worldGroup.add(deb); }
+        const i = deb.n++ % CAP; deb.count = Math.min(CAP, deb.n); deb.setColorAt(i, Array.isArray(col) ? _c.setRGB(...col).convertSRGBToLinear() : _c.set(col)); deb.instanceColor.needsUpdate = true;
+        const d = bits[i] = { i, p: V(x, y, z), v: v.clone(), q: new THREE.Quaternion().setFromEuler(new THREE.Euler(rnd(0, 6), rnd(0, 6), rnd(0, 6))), w: V(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).multiplyScalar(spin), s: V(sx, sy, sz), rest: false }; set(deb, i, _m.compose(d.p, d.q, d.s)); return d;
+      }
+      const spray = (p, n, size, col, pow, up = 1) => { n = Math.ceil(n * NV); for (let i = 0; i < n; i++) { const a = rnd(0, 6.283), k = rnd(0.3, 1) * pow; debris(p.x + Math.cos(a) * size, p.y + 0.3, p.z + Math.sin(a) * size, size * rnd(0.4, 1.3), size * rnd(0.3, 0.8), size * rnd(0.4, 1.3), Array.isArray(col) ? col.map(c => c * rnd(0.7, 1.1)) : col, _a.set(Math.cos(a) * k, rnd(0.4, 1.1) * pow * up, Math.sin(a) * k)); } };
+      const smoke = (x, y, z, n, sp, size, c0, a = 0.7, up = 2, life = 4) => { for (let i = 0; i < n; i++) { const q = rnd(0, 6.283), v = rnd(0.2, 1) * sp; FXG.smoke.add(x + Math.cos(q) * size * 0.3, y, z + Math.sin(q) * size * 0.3, Math.cos(q) * v, rnd(0.3, 1) * up, Math.sin(q) * v, life * rnd(0.6, 1.3), size * 0.7, size * rnd(2, 3.4), c0, c0.map(c => c + (0.65 - c) * 0.35), a, 1, 0.3); } };
+      const burn = (p, t, size) => { fires.push({ p: p.clone(), t, t0: t, size, a: 0 }); if (fires.length > 10) fires.shift(); };
+
+      // ── Marques : trous de balles et traces de feu, orientées selon la surface ; ref = objet porteur
+      function decal(kind, p, n, size, ref) {
+        let D = decals[kind];
+        if (!D) {
+          const mk = 'imp_' + kind, hole = kind === 'trou';
+          if (!MAT[mk]) MAT[mk] = new THREE.MeshLambertMaterial({ map: canvasTex(64, (g, s) => { g.clearRect(0, 0, s, s); const c = s / 2; if (hole) { g.strokeStyle = 'rgba(210,205,196,.75)'; for (let i = 0; i < 9; i++) { const a = i * 0.7 + Math.random() * 0.4, r = s * rnd(0.22, 0.44); g.lineWidth = rnd(1, 3); g.beginPath(); g.moveTo(c, c); g.lineTo(c + Math.cos(a) * r, c + Math.sin(a) * r); g.stroke(); } g.fillStyle = 'rgba(150,146,138,.9)'; g.beginPath(); g.arc(c, c, s * 0.2, 0, 7); g.fill(); g.fillStyle = '#0c0b0a'; g.beginPath(); g.arc(c, c, s * 0.12, 0, 7); g.fill(); } else for (let i = 0; i < 22; i++) { const a = i * 2.4, r = Math.random() * s * 0.2, x = c + Math.cos(a) * r, y = c + Math.sin(a) * r, R = s * rnd(0.14, 0.28), q = g.createRadialGradient(x, y, 0, x, y, R); q.addColorStop(0, 'rgba(12,10,8,.35)'); q.addColorStop(1, 'rgba(12,10,8,0)'); g.fillStyle = q; g.fillRect(0, 0, s, s); } }), transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -7, polygonOffsetUnits: -7 });
+          const N = hole ? 160 : 30; D = decals[kind] = { im: new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), MAT[mk], N), n: 0, N, ref: [] }; D.im.frustumCulled = false; D.im.receiveShadow = true; D.im.count = 0; worldGroup.add(D.im);
+        }
+        const i = D.n++ % D.N; D.im.count = Math.min(D.N, D.n); D.ref[i] = ref || null; _q.setFromUnitVectors(_a.set(0, 0, 1), n); set(D.im, i, _m.compose(_b.copy(p).addScaledVector(n, 0.04), _q, _s.set(size, size, 1)));
+      }
+      const unmark = ref => { for (const D of Object.values(decals)) D.ref.forEach((r, i) => { if (r === ref) { D.ref[i] = null; set(D.im, i, ZERO); } }); };
+
+      // ── Cratère en relief (terre retournée, bourrelet) ; sur la chaussée et le pont, seulement la trace
+      let bowls = null;
+      function bowl(p, r, kind) {
+        if (kind === 'route' || kind === 'pont' || kind === 'eau' || p.y > groundAt(p.x, p.z) + 4) return;
+        if (!bowls) {
+          if (!GEO.bowl) {
+            const P = [[0, 0.035, 0.28], [0.22, 0.03, 0.3], [0.4, 0.04, 0.4], [0.52, 0.12, 0.75], [0.62, 0.11, 1], [0.78, 0.045, 0.9], [1, -0.03, 0.75]], N = 22, pos = [], col = [], ix = [];
+            P.forEach(([a, h, c], j) => { for (let i = 0; i < N; i++) { const t = i / N * 6.2832, k = 1 + 0.13 * Math.sin(t * 5 + j) * a + 0.08 * Math.sin(t * 11 + j * 2); pos.push(Math.cos(t) * a * k, h * (j > 2 ? 0.75 + 0.5 * Math.abs(Math.sin(t * 4.5 + j)) : 1), Math.sin(t) * a * k); const q = c * (0.85 + 0.3 * Math.abs(Math.sin(t * 7 + j * 3))); col.push(q, q, q); } });
+            for (let j = 0; j < P.length - 1; j++) for (let i = 0; i < N; i++) { const a = j * N + i, b = j * N + (i + 1) % N; ix.push(a, b, a + N, b, b + N, a + N); }
+            const g = GEO.bowl = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(ix); g.computeVertexNormals(); if (g.attributes.normal.getY(N * 4) < 0) { flipWinding(g); g.computeVertexNormals(); }
+            MAT.bowl = new THREE.MeshLambertMaterial({ vertexColors: true });
+          }
+          bowls = new THREE.InstancedMesh(GEO.bowl, MAT.bowl, 48); bowls.setColorAt(0, _c.set('#fff')); bowls.count = 0; bowls.n = 0; bowls.frustumCulled = false; bowls.receiveShadow = true; worldGroup.add(bowls);
+        }
+        const g = [0, 0]; terrainGrad(p.x, p.z, g); _q.setFromUnitVectors(WORLD_UP, _a.set(-g[0], 1, -g[1]).normalize()); _r.setFromAxisAngle(WORLD_UP, rnd(0, 6.28)); const i = bowls.n++ % 48; bowls.count = Math.min(48, bowls.n);
+        set(bowls, i, _m.compose(_b.set(p.x, terrainHeight(p.x, p.z), p.z), _q.multiply(_r), _s.set(r, r, r))); bowls.setColorAt(i, _c.setRGB(...DIRT[kind]).convertSRGBToLinear()); bowls.instanceColor.needsUpdate = true;
+      }
+
+      // ── Végétation : liste des instances par case de 32 m, construite à la demande
+      function vegCell(i, j) {
+        const k = i + ',' + j; let L = cells.get(k); if (L) return L; L = []; cells.set(k, L);
+        if (!veg) veg = worldGroup.children.filter(o => o.isInstancedMesh && o.userData.veg && !o.userData.forest);
+        const x0 = i * 32, z0 = j * 32;
+        for (const im of veg) { const s = im.geometry.boundingSphere; if (!s || Math.hypot(s.center.x - x0 - 16, s.center.z - z0 - 16) > s.radius + 23) continue;
+          const A = im.instanceMatrix.array, rock = im.material.map === TEX.rock; for (let n = 0; n < im.count; n++) { const o = n * 16, x = A[o + 12], z = A[o + 14]; if (x >= x0 && x < x0 + 32 && z >= z0 && z < z0 + 32) L.push({ im, i: n, x, y: A[o + 13], z, s: Math.hypot(A[o], A[o + 1], A[o + 2]), rock, hp: rock ? 6 : 5 }); } }
+        return L;
+      }
+      const fkey = (c, n) => c.cx + ',' + c.cz + ',' + n;
+      function plants(x, z, R, fn) {
+        for (let j = Math.floor((z - R) / 32); j <= Math.floor((z + R) / 32); j++) for (let i = Math.floor((x - R) / 32); i <= Math.floor((x + R) / 32); i++) for (const t of vegCell(i, j)) if (!t.down) { const d = Math.hypot(t.x - x, t.z - z); if (d < R) fn(t, d); }
+        if (!GFX.forest) return; const C = FST.C;
+        for (let j = Math.floor((z - R) / C); j <= Math.floor((z + R) / C); j++) for (let i = Math.floor((x - R) / C); i <= Math.floor((x + R) / C); i++) {
+          const f = FST.live.get(i + ',' + j); if (!f || f.empty) continue; const A = f.im.instanceMatrix.array;
+          for (let n = 0; n < f.im.count; n++) { const o = n * 16, d = Math.hypot(A[o + 12] - x, A[o + 14] - z); if (d < R && !felled.has(fkey(f, n))) fn({ im: f.im, i: n, x: A[o + 12], y: A[o + 13], z: A[o + 14], s: Math.hypot(A[o], A[o + 1], A[o + 2]), f, hp: 5 }, d); }
+        }
+      }
+      // Arbre abattu : il tombe du côté (dx, dz), la cime noircit ; en forêt l'état est gardé par case pour survivre au recyclage
+      function fell(t, dx, dz, pow, char) {
+        const m = t.f ? new THREE.Matrix4().fromArray(t.im.instanceMatrix.array, t.i * 16) : save(t.im, t.i), l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l; t.down = true; const h = terrainHeight(t.x + dx * 8, t.z + dz * 8) - t.y;
+        const F = { im: t.im, i: t.i, m, x: t.x, y: t.y, z: t.z, ax: V(dz, 0, -dx), a: 0.02, va: pow * 0.12, max: Math.PI / 2 - Math.atan2(h, 8) - 0.05, f: t.f, k: t.f && fkey(t.f, t.i), s: t.s }; if (F.k) felled.set(F.k, m);
+        if (char && t.im.instanceColor) { t.im.setColorAt(t.i, _c.setRGB(0.02, 0.018, 0.015)); t.im.instanceColor.needsUpdate = true; } falls.push(F);
+      }
+      function hideTree(t) { if (t.f) { felled.set(fkey(t.f, t.i), ZERO); } else save(t.im, t.i); t.down = true; set(t.im, t.i, ZERO); }
+      const leaf = (x, y, z, n) => { const c = PALETTES[MAP.palette].desert ? [0.45, 0.42, 0.28] : [0.25, 0.38, 0.16]; for (let i = 0; i < n; i++) FXG.smoke.add(x + rnd(-1, 1), y + rnd(-0.6, 0.6), z + rnd(-1, 1), rnd(-2, 2), rnd(-0.5, 1.5), rnd(-2, 2), rnd(0.8, 1.8), 0.25, 0.7, c, c, 0.9, 1.5, 0, 2.5); };
+      function onForest(f) {      // après forestFill : réapplique les arbres abattus de la case
+        if (!felled.size) return; for (let n = 0; n < f.im.count; n++) { const m = felled.get(fkey(f, n)); if (m) { f.im.setMatrixAt(n, m); f.im.setColorAt(n, _c.setRGB(0.02, 0.018, 0.015)); } }
+      }
+
+      // ── Véhicules : épaves projetées, carbonisées, qui brûlent
+      const WB = [];
+      function wreck(ty, x, y, z, yaw, from, pow) {
+        const T = CL.types[ty], sp = T.sp; let P = WB[ty]; if (!P) { P = WB[ty] = { im: new THREE.InstancedMesh(T.im.geometry, T.im.material, 16), n: 0, L: [] }; P.im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(48).fill(0.012), 3); P.im.count = 0; P.im.frustumCulled = false; P.im.castShadow = P.im.receiveShadow = true; P.im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); worldGroup.add(P.im); }
+        const i = P.n++ % 16; P.im.count = Math.min(16, P.n); const o = P.L[i]; if (o) wrecks.splice(wrecks.indexOf(o), 1);
+        _a.set(x - from.x, 0, z - from.z); const l = _a.length() || 1, heavy = sp.bus ? 0.35 : 1, k = pow * heavy; _a.multiplyScalar(k * 0.5 / l);
+        const w = P.L[i] = { P, i, H: sp.H, p: V(x, y + sp.H / 2, z), v: V(_a.x + rnd(-1, 1), k * rnd(0.55, 0.9), _a.z + rnd(-1, 1)), q: new THREE.Quaternion().setFromAxisAngle(WORLD_UP, yaw), w: V(rnd(-1, 1), rnd(-0.6, 0.6), rnd(-1, 1)).multiplyScalar(k * 0.28), rest: false, L: sp.L, W: sp.W, yaw }; wrecks.push(w); burn(w.p, 24, sp.bus ? 2.2 : 1.3); fires[fires.length - 1].o = w;
+        const q = V(x, y + 1, z); for (let n = 0; n < 7; n++) FXG.fire.add(x + rnd(-1, 1), y + rnd(0.5, 2), z + rnd(-1, 1), rnd(-4, 4), rnd(2, 8), rnd(-4, 4), rnd(0.5, 1), 2, rnd(4, 7), [1, 0.75, 0.35], [0.85, 0.25, 0.05], 0.9, 1.5, 2); smoke(x, y + 1, z, 5, 3, 2.5, [0.07, 0.065, 0.06], 0.75, 4, 5); spray(q, 9, 0.35, ['#22252a', '#5b6068', '#8a1a18'][Math.floor(rnd(0, 3))], 9);
+        noise({ buf: 'brown', f: 420, vol: 1.1, d: 0.7 }, q); return w;
+      }
+      const vbox = (x, y, z, o, sp, cy, pad) => { const dx = x - o.x, dz = z - o.z; if (Math.abs(dx) > 8 || Math.abs(dz) > 8) return false; const s = Math.sin(o.yaw), c = Math.cos(o.yaw); return Math.abs(dx * s + dz * c) < sp.L / 2 + pad && Math.abs(dx * c - dz * s) < sp.W / 2 + pad && y > cy - 0.5 && y < cy + sp.H + pad; };
+      function vehicles(fn) { if (!CL.c) return; const y = CL.c.y; for (const a of CL.cars) if (a.on && a.x != null) fn(a, CL.types[a.ty].sp, y, false); for (let i = CL.parked.length - 1; i >= 0; i--) fn(CL.parked[i], CL.types[CL.parked[i].ty].sp, y, true); }
+      function hurtCar(o, sp, y, fixed, dmg, from, pow) {
+        const k = fixed && key(o.x, o.z), h = (fixed ? park.get(k) ?? (sp.bus ? 60 : 32) : o.hp ?? (sp.bus ? 60 : 32)) - dmg; if (h > 0) { if (fixed) park.set(k, h); else { o.hp = h; if (dmg > 2) o.hit = Math.max(o.hit || 0, 1.5); } return false; }
+        if (fixed) { dead.add(k); CL.parked.splice(CL.parked.indexOf(o), 1); } else { o.on = false; o.hp = undefined; o.turn = null; o.past = false; } wreck(o.ty, o.x, y, o.z, o.yaw, from, pow); return true;
+      }
+
+      // ── Réverbères et feux : couchés par le souffle
+      function posts(p, R) {
+        for (const [im, h] of [[CL.lamp, 7.4], [CL.tl, 4.2]]) { if (!im || !CL.c) continue; const A = im.instanceMatrix.array;
+          for (let i = 0; i < im.count; i++) { const o = i * 16, x = A[o + 12], z = A[o + 14], d = Math.hypot(x - p.x, z - p.z); if (d >= R || p.y > A[o + 13] + h + R * 0.5) continue; const k = key(x, z); if (dead.has(k)) continue; dead.add(k); post(im, i, d ? x - p.x : 1, z - p.z, h); } }
+      }
+      const PP = new Map();
+      function post(src, i, dx, dz, h) {
+        let P = PP.get(src); if (!P) { P = { im: new THREE.InstancedMesh(src.geometry, src.material, 40), n: 0 }; P.im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(120).fill(1), 3); P.im.frustumCulled = false; P.im.castShadow = true; P.im.count = 0; worldGroup.add(P.im); PP.set(src, P); }
+        const n = P.n++ % 40, m = new THREE.Matrix4(), l = Math.hypot(dx, dz) || 1; src.getMatrixAt(i, m); P.im.count = Math.min(40, P.n); set(P.im, n, m); set(src, i, ZERO); CL.sx = 1e9;
+        falls.push({ im: P.im, i: n, m, x: m.elements[12], y: m.elements[13], z: m.elements[14], ax: V(dz / l, 0, -dx / l), a: 0.02, va: 1, max: Math.PI / 2 - 0.02, metal: true, s: 1 }); spray(_b.set(m.elements[12], m.elements[13], m.elements[14]).clone(), 3, 0.2, '#6a6f76', 4);
+      }
+
+      // ── Installations : tour, hangars, aérogare, manche à air, grues, grande roue
+      function reg(o) { o.hp0 = o.hp; o.ca = Math.cos(o.ang); o.sa = Math.sin(o.ang); structs.push(o); return o; }
+      function regAp(ap, lx, lz, hw, hd, h, hp, col, objs, mode) { const p = toWorld(ap, lx, lz); return reg({ x: p.x, z: p.z, y: ap.y, ang: ap.h, hw, hd, h, hp, col, objs, mode }); }
+      function regProps(ap, im, mats, kind, glow, off = 0, aid) { mats.forEach((m, i) => { const e = m.elements, p = toWorld(ap, e[12], e[14]); props.push({ im, i, x: p.x, y: ap.y, z: p.z, kind, glow, gi: glow ? off + i : 0, aid: aid && aid(i) }); }); }
+      const sdist = (s, x, y, z) => { const dx = x - s.x, dz = z - s.z, u = Math.abs(dx * s.ca - dz * s.sa) - s.hw, v = Math.abs(dx * s.sa + dz * s.ca) - s.hd; return Math.hypot(Math.max(0, u), Math.max(0, v), Math.max(0, y - s.y - s.h), Math.max(0, s.y - 2 - y)); };
+      function harm(s, dmg, from) {
+        if (s.gone) return; s.hp -= dmg; if (s.hp > 0) { if (dmg > 12) { burn(from, 18, 2.2); spray(from, 10, 0.7, s.col, 10); smoke(from.x, from.y, from.z, 6, 6, 4, [0.5, 0.47, 0.43]); } return; }
+        s.gone = true; unmark(s); noise({ buf: 'brown', f: 220, vol: 1.3, d: 1.4 }, s);
+        if (s.mode === 'chute') { const o = s.objs[0]; let dx = s.x - from.x, dz = s.z - from.z; if (Math.hypot(dx, dz) < 0.5) { dx = rnd(-1, 1); dz = 1; } const l = Math.hypot(dx, dz); _a.set(dz / l, 0, -dx / l); if (o.parent && o.parent !== worldGroup) _a.applyQuaternion(_q.copy(o.parent.quaternion).invert()); topples.push({ s, o, q0: o.quaternion.clone(), ax: _a.clone(), a: 0, va: 0.06, dx: dx / l, dz: dz / l }); smoke(s.x, s.y + 1, s.z, 8, 7, 5, [0.55, 0.52, 0.48]); return; }
+        for (const o of s.objs) o.visible = false; rubble(s, s.x, s.z, s.hw, s.hd, s.h, from);
+      }
+      function rubble(s, x, z, hw, hd, h, from) {
+        const n = Math.ceil(clamp(hw * hd * h / 40, 4, 90) * NV), k = Math.cbrt(Math.max(0.05, 8 * hw * hd * h * 0.05 / n));
+        for (let i = 0; i < n; i++) { const u = rnd(-hw, hw), v = rnd(-hd, hd), px = x + u * s.ca + v * s.sa, pz = z - u * s.sa + v * s.ca, py = s.y + rnd(0.2, 1) * h; _b.set(px - from.x, 0, pz - from.z); const l = _b.length() || 1; debris(px, py, pz, k * rnd(0.5, 1.6), k * rnd(0.25, 0.8), k * rnd(0.5, 1.6), Math.random() < 0.3 ? '#77726a' : s.col, _a.set(_b.x / l * rnd(0, 6), rnd(0, 5), _b.z / l * rnd(0, 6)), 2); }
+        for (let i = 0; i < Math.min(14, 3 + hw); i++) smoke(x + rnd(-hw, hw), s.y + rnd(0, h * 0.5), z + rnd(-hd, hd), 1, 7, clamp(hw, 2, 9), [0.56, 0.53, 0.49], 0.75, 2.5, 7); if (h > 5) burn(V(x, s.y + 1, z), 26, 2.5);
+      }
+      function breakProp(o) { if (o.down) return; o.down = true; save(o.im, o.i); set(o.im, o.i, ZERO); debris(o.x, o.y + 0.5, o.z, 0.25, 0.2, 0.25, '#c9ccd0', _a.set(rnd(-4, 4), rnd(3, 7), rnd(-4, 4))); if (o.glow) { const a = o.glow.geometry.attributes.position; o.y0 = a.getY(o.gi); a.setY(o.gi, -9e3); a.needsUpdate = true; } if (o.aid) o.aid.dead = true; }
+      const truckAt = (x, y, z, pad) => truck && truck.visible && Math.abs(x - truck.position.x) < 2 + pad && Math.abs(z - truck.position.z) < 8 + pad && y < truck.position.y + 6 + pad;
+      function killTruck(from) { const p = truck.position.clone(); DST.shatter('camion', truck, truck, V(0, 6, 0), 11, 8); truck.visible = false; burn(p, 30, 2.4); smoke(p.x, p.y + 2, p.z, 8, 5, 4, [0.07, 0.065, 0.06], 0.8, 5, 6); spray(p, 12, 0.5, '#d63031', 10); }
+
+      // Ce qu'un projectile touche en p (bâtiments et sol à part) ; pad = marge en mètres
+      function probe(p, pad = 0) {
+        for (const s of structs) if (!s.gone && p.y < s.y + s.h + pad && sdist(s, p.x, p.y, p.z) <= pad) return { k: 'struct', s };
+        if (carrierHit(p.x, p.y, p.z)) return { k: 'pont' }; if (truckAt(p.x, p.y, p.z, pad)) return { k: 'camion' };
+        if (CL.c && p.y < CL.c.y + 5 + pad) { let r = null; vehicles((o, sp, y, fx) => { if (!r && vbox(p.x, p.y, p.z, o, sp, y, pad)) r = { k: 'auto', o, sp, y, fx }; }); if (r) return r; } return null;
+      }
+      // Souffle : appelé après chaque DST.hit de plus de 3 m de rayon
+      function blast(p, R, force, vel) {
+        fxInit(); const [kind, gy] = ground(p.x, p.z), low = p.y < gy + R * 0.7, big = force > 60; CL.fearT = simT + 14;
+        if (low) {
+          if (kind === 'eau') { fxSplash(p, big ? 2.6 : 1.5, big ? 150 : 80); noise({ buf: 'white', type: 'lowpass', f: 900, vol: 0.9, d: 1.2 }, p); }
+          else {
+            const c = DIRT[kind], n = Math.round((big ? 26 : 13) * NV); for (let i = 0; i < n; i++) { const a = rnd(0, 6.283), v = rnd(1, 7); FXG.smoke.add(p.x, gy + 0.5, p.z, Math.cos(a) * v, rnd(8, big ? 30 : 20), Math.sin(a) * v, rnd(1.6, 3.6), 1.6, rnd(5, 10), c, c.map(q => q + (0.6 - q) * 0.3), 0.85, 0.9, 0, 9); }
+            smoke(p.x, gy + 0.6, p.z, Math.round(10 * NV), R * 1.1, R * 0.35, c, 0.6, 1, 4); spray(_b.set(p.x, gy, p.z).clone(), big ? 26 : 12, big ? 0.7 : 0.45, c, big ? 17 : 12, 1.2);
+            if (!vel || vel.lengthSq() < 4) bowl(p, big ? rnd(6, 8) : 4, kind); else bowl(p, R * 0.4, kind); if (kind === 'pont') { decal('feu', _b.set(p.x, gy, p.z).clone(), WORLD_UP, big ? 22 : 12); burn(V(p.x, gy, p.z), 20, 2); }
+          }
+        }
+        if (p.y < gy + R * 1.5 + 12) {
+          let fire = 0; plants(p.x, p.z, R * 1.7, (t, d) => {
+            const k = 1 - d / (R * 1.7), dx = t.x - p.x, dz = t.z - p.z; if (p.y > t.y + 14 + R) return;
+            if (t.rock) { if (k > 0.35 && t.s < 3.2) { hideTree(t); spray(V(t.x, t.y, t.z), 7, t.s * 0.45, DIRT.roche, 9); } else spray(V(t.x, t.y + t.s * 0.5, t.z), 3, 0.3, DIRT.roche, 6); return; }
+            if (d < R * 0.35) { hideTree(t); leaf(t.x, t.y + 5, t.z, 5); for (let i = 0; i < 3; i++) debris(t.x, t.y + 1 + i * 2, t.z, 0.35, rnd(1.5, 3.2), 0.35, '#3a2a1c', _a.set(dx * 0.6 + rnd(-4, 4), rnd(6, 14), dz * 0.6 + rnd(-4, 4))); return; }
+            leaf(t.x, t.y + 5 * t.s, t.z, 2); if (force * k > 7) { fell(t, dx + rnd(-1, 1), dz + rnd(-1, 1), force * k * 0.25, k > 0.45); if (k > 0.4 && fire++ < 2) burn(V(t.x, t.y + 1, t.z), rnd(12, 22), 1.5); }
+          });
+        }
+        vehicles((o, sp, y, fx) => { const d = Math.max(0, Math.hypot(o.x - p.x, o.z - p.z, Math.max(0, p.y - y - sp.H)) - sp.W * 0.6), Q = R * 1.25; if (d < Q) hurtCar(o, sp, y, fx, force * (1 - d / Q) * 1.3, p, clamp(force * (1 - d / Q) * 0.2, 3, 16)); });
+        for (const w of wrecks) { const d = w.p.distanceTo(p); if (d < R) { w.rest = false; _a.copy(w.p).sub(p).setY(0).normalize().multiplyScalar(5 * (1 - d / R)); w.v.add(_a).setY(rnd(3, 9) * (1 - d / R)); w.w.set(rnd(-2, 2), rnd(-1, 1), rnd(-2, 2)); } }
+        posts(p, R * 0.95); if (truckAt(p.x, p.y, p.z, R * 0.6)) killTruck(p);
+        for (const s of structs) if (!s.gone) { const d = sdist(s, p.x, p.y, p.z); if (d < R) { const at = p.clone(); harm(s, force * (1 - d / R), at); } }
+        for (const o of props) if (!o.down && Math.abs(o.x - p.x) < R && Math.hypot(o.x - p.x, o.z - p.z, p.y - o.y) < R * 0.8) breakProp(o);
+      }
+      // Balle : suit le segment a → b ; renvoie true si elle s'arrête
+      const _w = V(), _nw = V();
+      function bullet(a, b, dmg, mine) {
+        const low = Math.min(a.y, b.y), L = a.distanceTo(b); if (low > 400 && low > groundAt(b.x, b.z) + 320) return false;
+        const n = Math.max(1, Math.ceil(L / 1.4)); let tr = null, nt = false; if (low < terrainHeight(b.x, b.z) + 22) { plants((a.x + b.x) / 2, (a.z + b.z) / 2, L / 2 + 2.5, t => { (tr = tr || []).push(t); }); }
+        for (let i = 1; i <= n; i++) {
+          _w.copy(a).lerp(b, i / n); const wall = buildingAt(_w.x, _w.y, _w.z);
+          if (wall) {      // façade : trou orienté selon le mur, éclats de crépi ou de verre
+            const dx = _w.x - wall.x, dz = _w.z - wall.z, u = dx * wall.ca - dz * wall.sa, v = dx * wall.sa + dz * wall.ca, pu = wall.hw - Math.abs(u), pv = wall.hd - Math.abs(v), pt = wall.top - _w.y; 
+            if (pt < Math.min(pu, pv) && pt < 1.5) { _nw.set(0, 1, 0); _w.y = wall.top; } else { const nu = pu < pv ? Math.sign(u) : 0, nv = pu < pv ? 0 : Math.sign(v), q = Math.min(pu, pv); _nw.set(nu * wall.ca + nv * wall.sa, 0, -nu * wall.sa + nv * wall.ca); _w.addScaledVector(_nw, q); }
+            if (mine) DST.hit(_w, 1.6, dmg * 0.06, _a.copy(b).sub(a).normalize().multiplyScalar(30)); if (!wall.fr) decal('trou', _w, _nw, rnd(0.35, 0.6), wall);
+            fxInit(); smoke(_w.x + _nw.x * 0.3, _w.y, _w.z + _nw.z * 0.3, 2, 1.6, 0.5, [0.7, 0.67, 0.62], 0.7, 1, 1.1); if (Math.random() < 0.5) debris(_w.x + _nw.x * 0.3, _w.y, _w.z + _nw.z * 0.3, 0.12, 0.08, 0.14, '#b9b2a6', _a.copy(_nw).multiplyScalar(rnd(2, 5)).setY(rnd(0, 3))); noise({ buf: 'white', type: 'bandpass', f: 1800, q: 1.5, vol: 0.25, d: 0.07 }, _w); return true;
+          }
+          const h = probe(_w, 0.1);
+          if (h) {
+            fxInit(); CL.fearT = simT + 9; for (let q = 0; q < 3; q++) FXG.fire.add(_w.x, _w.y, _w.z, rnd(-5, 5), rnd(1, 6), rnd(-5, 5), rnd(0.15, 0.35), 0.25, 0.1, [1, 0.9, 0.6], [1, 0.5, 0.15], 1, 1, 0, 9); noise({ buf: 'white', type: 'bandpass', f: 2600 + rnd(0, 1500), q: 5, vol: 0.3, d: 0.1 }, _w);
+            if (mine) { if (h.k === 'auto') { if (h.o.hp < 16 || park.get(key(h.o.x, h.o.z)) < 16) smoke(_w.x, _w.y + 0.4, _w.z, 1, 0.5, 0.9, [0.2, 0.2, 0.2], 0.5, 2, 2); hurtCar(h.o, h.sp, h.y, h.fx, dmg * 0.45, a, 6); } else if (h.k === 'struct') harm(h.s, dmg * 0.05, _w.clone()); else if (h.k === 'camion' && (truck.userData.hp = (truck.userData.hp ?? 60) - dmg * 0.45) <= 0) { truck.userData.hp = 60; killTruck(a); } } return true;
+          }
+          if (tr) for (const t of tr) { const H = (t.rock ? 1 : 10) * t.s, c = (t.rock ? 0.9 : _w.y - t.y < 2 * t.s ? 0.4 : 1.9) * t.s; if (t.down || _w.y > t.y + H || _w.y < t.y - 1 || Math.hypot(_w.x - t.x, _w.z - t.z) > c) continue;
+            fxInit(); if (t.rock) { smoke(_w.x, _w.y, _w.z, 2, 1.5, 0.5, DIRT.roche, 0.7, 1, 1); debris(_w.x, _w.y, _w.z, 0.1, 0.08, 0.12, DIRT.roche, _a.set(rnd(-3, 3), rnd(2, 5), rnd(-3, 3))); return true; }
+            if (!nt && leafT < 24) { nt = true; leafT++; leaf(_w.x, _w.y, _w.z, 2); } const id = t.f && 'h' + fkey(t.f, t.i), hp = (id ? park.get(id) ?? 5 : t.hp) - dmg * (c < 1 * t.s ? 0.12 : 0.03); if (id) park.set(id, hp); else t.hp = hp;
+            if (hp <= 0 && mine) fell(t, b.x - a.x, b.z - a.z, 1.5, false); if (c < 1 * t.s || Math.random() < 0.04) return true; }
+          const s = surfaceAt(_w.x, _w.z), gy = s.y;
+          if (_w.y <= gy) {
+            const [kind] = ground(_w.x, _w.z), c = DIRT[kind]; fxInit(); _w.y = gy; CL.fearT = Math.max(CL.fearT || 0, simT + 6);
+            if (kind === 'eau') { for (let q = 0; q < 5; q++) FXG.smoke.add(_w.x, gy + 0.1, _w.z, rnd(-0.6, 0.6), rnd(4, 10), rnd(-0.6, 0.6), rnd(0.5, 1), 0.35, 1.5, c, c, 0.8, 0.5, 0, 14); }
+            else { for (let q = 0; q < 3; q++) FXG.smoke.add(_w.x, gy + 0.15, _w.z, rnd(-1.2, 1.2), rnd(2, 6), rnd(-1.2, 1.2), rnd(0.6, 1.3), 0.35, rnd(1, 2.2), c, c, 0.75, 1.5, 0, 6); const g = [0, 0]; if (kind !== 'pont') terrainGrad(_w.x, _w.z, g); decal('trou', _w, _nw.set(-g[0], 1, -g[1]).normalize(), rnd(0.35, 0.6)); if (Math.random() < 0.4) debris(_w.x, gy + 0.1, _w.z, 0.13, 0.09, 0.12, c, _a.set(rnd(-3, 3), rnd(3, 7), rnd(-3, 3))); if (kind === 'route' || kind === 'pont') FXG.fire.add(_w.x, gy + 0.1, _w.z, rnd(-4, 4), rnd(2, 6), rnd(-4, 4), 0.2, 0.2, 0.1, [1, 0.9, 0.6], [1, 0.5, 0.15], 1, 1, 0, 9); }
+            for (const o of props) if (!o.down && Math.abs(o.x - _w.x) < 0.9 && Math.abs(o.z - _w.z) < 0.9) breakProp(o); noise({ buf: 'brown', f: 900, vol: 0.18, d: 0.07 }, _w); return true;
+          }
+        }
+        return false;
+      }
+
+      function tick(dt) {
+        sndT -= dt; leafT = Math.max(0, leafT - dt * 40); dt = Math.min(dt, 0.1);
+        for (let i = falls.length - 1; i >= 0; i--) {
+          const f = falls[i]; if (f.f && f.k !== fkey(f.f, f.i)) { falls.splice(i, 1); continue; }      // case de forêt recyclée
+          f.va += (Math.sin(f.a) * (f.metal ? 2.6 : 1.7) / Math.sqrt(f.s) + 0.08) * dt; f.a += f.va * dt; let end = f.a >= f.max; if (end) { f.a = f.max; if (f.va > 0.5 && !f.b) { f.b = true; end = false; f.va *= -0.12; const r = f.metal ? 5 : 8 * f.s; smoke(f.x + -f.ax.z * r, f.y + 0.6, f.z + f.ax.x * r, 3, 2.5, 1.6, DIRT.herbe, 0.45, 0.8, 2); noise(f.metal ? { buf: 'white', type: 'bandpass', f: 1400, q: 4, vol: 0.4, d: 0.25 } : { buf: 'brown', f: 380, vol: 0.6, d: 0.35 }, f); } }
+          _n.makeRotationAxis(f.ax, f.a); _n.elements[12] = f.x; _n.elements[13] = f.y; _n.elements[14] = f.z; _m.copy(f.m).setPosition(0, 0, 0).premultiply(_n); set(f.im, f.i, _m); if (end) { if (f.k) felled.set(f.k, _m.clone()); falls.splice(i, 1); } else if (f.k) felled.set(f.k, _m.clone());
+        }
+        for (let i = topples.length - 1; i >= 0; i--) { const t = topples[i], s = t.s; t.va += (Math.sin(t.a) * 9.8 * 1.4 / Math.max(12, s.h) + 0.03) * dt; t.a += t.va * dt; t.o.quaternion.copy(t.q0).premultiply(_q.setFromAxisAngle(t.ax, t.a)); if (Math.random() < 0.3) smoke(s.x, s.y + 1, s.z, 1, 4, 3, [0.5, 0.47, 0.44], 0.5);
+          if (t.a > 1.5) { for (const o of s.objs) o.visible = false; topples.splice(i, 1); noise({ buf: 'brown', f: 160, vol: 1.6, d: 1.8 }, s); const n = Math.ceil(s.h / 7), q = { x: s.x, y: s.y, z: s.z, ca: s.ca, sa: s.sa, col: s.col }, from = V(s.x, s.y, s.z); for (let k = 0; k < n; k++) { const d = (k + 0.5) / n * s.h, x = s.x + t.dx * d, z = s.z + t.dz * d; q.y = groundAt(x, z); rubble(q, x, z, 3, 3, 3.5, from); if (k % 2 === 0) { const e = V(x, q.y + 1, z); DST.hit(e, 6, 26); } } } }
+        let mv = false; for (const d of bits) { if (!d || d.rest) continue; mv = true; const gy = groundAt(d.p.x, d.p.z) + d.s.y * 0.4; d.v.y -= 9.8 * dt; d.p.addScaledVector(d.v, dt); const wl = d.w.length(); if (wl > 1e-3) d.q.premultiply(_q.setFromAxisAngle(_a.copy(d.w).divideScalar(wl), wl * dt)).normalize();
+          if (d.p.y < gy) { if (surfaceAt(d.p.x, d.p.z).water) { d.rest = true; d.s.setScalar(0); } else { d.p.y = gy; if (d.v.y < -3) { d.v.y *= -0.28; d.v.x *= 0.6; d.v.z *= 0.6; d.w.multiplyScalar(0.6); } else { d.v.y = 0; const k = Math.max(0, 1 - 6 * dt); d.v.x *= k; d.v.z *= k; d.w.multiplyScalar(k); if (d.v.lengthSq() < 0.1) { d.rest = true; _b.set(0, 1, 0).applyQuaternion(d.q); _a.set(0, Math.sign(_b.y) || 1, 0); d.q.premultiply(_q.setFromUnitVectors(_b, _a)); } } } }
+          deb.setMatrixAt(d.i, _m.compose(d.p, d.q, d.s)); } if (mv) deb.instanceMatrix.needsUpdate = true;
+        for (const w of wrecks) { if (w.rest) continue; w.v.y -= 9.8 * dt; w.p.addScaledVector(w.v, dt); const wl = w.w.length(); if (wl > 1e-3) w.q.premultiply(_q.setFromAxisAngle(_a.copy(w.w).divideScalar(wl), wl * dt)).normalize();
+          _b.set(0, 1, 0).applyQuaternion(w.q); const gy = groundAt(w.p.x, w.p.z), flat = Math.abs(_b.y), lo = gy + lerp(w.W / 2, w.H / 2, flat) * (flat > 0.3 ? 1 : 0.95), b = buildingAt(w.p.x, w.p.y, w.p.z, 1); if (b) { w.v.x *= -0.3; w.v.z *= -0.3; w.p.x += w.v.x * dt * 2; w.p.z += w.v.z * dt * 2; }
+          if (w.p.y < lo) { w.p.y = lo; if (w.v.y < -3) { noise({ buf: 'white', type: 'bandpass', f: 700, q: 2, vol: 0.5, d: 0.25 }, w.p); w.v.y *= -0.22; w.v.x *= 0.6; w.v.z *= 0.6; w.w.multiplyScalar(0.55); } else w.v.y = 0; const k = Math.max(0, 1 - 4 * dt); w.v.x *= k; w.v.z *= k; w.w.multiplyScalar(k); w.q.premultiply(_q.setFromUnitVectors(_b, _a.set(0, _b.y >= -0.1 ? 1 : -1, 0)).slerp(_r.set(0, 0, 0, 1), Math.max(0, 1 - 7 * dt))); if (flat > 0.998 && w.v.lengthSq() < 0.06 && w.w.lengthSq() < 0.05) w.rest = true; }
+          set(w.P.im, w.i, _m.compose(w.p, w.q, _s.set(1, 1, 1)).multiply(_n.makeTranslation(0, -w.H / 2, 0))); }
+        for (let i = fires.length - 1; i >= 0; i--) { const f = fires[i]; f.t -= dt; if (f.t <= 0) { fires.splice(i, 1); continue; } f.a += dt * 11; const k = Math.min(1, f.t / 7); while (f.a > 1) { f.a--; const s = f.size; FXG.smoke.add(f.p.x + rnd(-s, s) * 0.5, f.p.y + 0.6, f.p.z + rnd(-s, s) * 0.5, rnd(-0.5, 0.5), rnd(2, 4), rnd(-0.5, 0.5), rnd(4, 8), s, s * rnd(3.5, 6), [0.07, 0.065, 0.06], [0.45, 0.43, 0.41], 0.55 * k, 0.4, 1.5); if (Math.random() < 0.85 * k) FXG.fire.add(f.p.x + rnd(-s, s) * 0.6, f.p.y + 0.2, f.p.z + rnd(-s, s) * 0.6, 0, rnd(1, 3), 0, rnd(0.35, 0.8), s * rnd(0.7, 1.2), s * 0.3, [1, 0.72, 0.32], [0.85, 0.22, 0.04], 0.85, 1, 3); } }
+      }
+      function wipe() { falls = []; topples = []; fires = []; bits = []; wrecks = []; park.clear(); dead.clear(); felled.clear(); undo = []; CL.sx = 1e9; CL.fearT = 0; }
+      // Nouvelle carte : les maillages ont été libérés avec worldGroup
+      function clear() { wipe(); structs = []; props = []; veg = null; cells.clear(); deb = bowls = null; decals = {}; WB.length = 0; PP.clear(); }
+      function repair() {
+        for (let i = undo.length - 1; i >= 0; i--) { const [im, n, m, c] = undo[i]; set(im, n, m); if (c) { im.setColorAt(n, c); im.instanceColor.needsUpdate = true; } }
+        for (const t of topples) t.o.quaternion.copy(t.q0); for (const s of structs) { if (s.gone) { for (const o of s.objs) o.visible = true; if (s.q0) s.objs[0].quaternion.copy(s.q0); } s.gone = false; s.hp = s.hp0; }
+        for (const o of props) if (o.down) { o.down = false; if (o.glow) { const a = o.glow.geometry.attributes.position; a.setY(o.gi, o.y0); a.needsUpdate = true; } if (o.aid) o.aid.dead = false; }
+        for (const f of FST.live.values()) if (!f.empty) { f.im.visible = false; FST.pool.push(f); } if (felled.size || falls.length) FST.live.clear(); else for (const f of FST.live.values()) if (!f.empty) { f.im.visible = true; FST.pool.splice(FST.pool.indexOf(f), 1); }
+        wipe(); cells.clear(); if (deb) deb.count = deb.n = 0; if (bowls) bowls.count = bowls.n = 0; for (const D of Object.values(decals)) { D.im.count = D.n = 0; D.ref = []; } for (const P of WB) if (P) { P.im.count = P.n = 0; P.L = []; } for (const P of PP.values()) P.im.count = P.n = 0; truck.visible = !!MAP.road; truck.userData.hp = 60;
+      }
+      const hit0 = DST.hit, rep0 = DST.repair, tick0 = DST.tick;
+      DST.hit = (p, R, force, vel) => { const n = hit0(p, R, force, vel); if (R > 3) blast(p, R, force, vel); return n; };
+      DST.repair = () => { rep0(); repair(); }; DST.tick = dt => { tick0(dt); tick(dt); };
+      return { blast, bullet, probe, ground, clear, repair, reg, regAp, regProps, onForest, unmark, isDead: (x, z) => dead.size > 0 && dead.has(key(x, z)), stat: () => ({ structs: structs.length, gone: structs.filter(s => s.gone).length, props: props.length, propsDown: props.filter(p => p.down).length, falls: falls.length, felled: felled.size, undo: undo.length, wrecks: wrecks.length, dead: dead.size, bits: bits.filter(Boolean).length, topples: topples.length, trous: decals.trou ? decals.trou.n : 0, bowls: bowls ? bowls.n : 0, fires: fires.length }), _structs: () => structs, _props: () => props, _plants: plants };
     })();
 
     function crashTick(dt) {
@@ -8498,7 +8864,7 @@ if (L.tree.length) {
       closeAllModals(); $(id).classList.add('open'); refreshPause();
       if (id === 'mapModal') requestAnimationFrame(() => { resizeMap(); renderPlan(); });
       if (id === 'recModal') renderRecords();
-      if (id === 'acModal') { renderAircraft(); renderWeather(); renderEnv(); renderGfx(); renderAudio(); renderCtl(); }
+      if (id === 'acModal') { $('acFind').value = ''; renderAircraft(); renderWeather(); renderEnv(); renderGfx(); renderAudio(); renderCtl(); }
     }
     function toggleModal(id) { if ($(id).classList.contains('open')) closeAllModals(); else openModal(id); }
     function showDialog(title, html, buttons, cls = '') {
@@ -8514,8 +8880,29 @@ if (L.tree.length) {
     function cycleCam() { S.cam = (S.cam + 1) % CAMS.length; snapCamera = true; CINE.shot = -1; setText('camName', CAMS[S.cam]); }
     function toggleSound() { Snd.init(); DB.settings.sound = !DB.settings.sound; persist(); setText('sndName', DB.settings.sound ? 'Son' : 'Muet'); }
 
+    // Choix de l'appareil : catégories repliables (état gardé dans DB.settings.acOpen) et recherche sans accents
+    const AC_GROUPS = [['civil', 'Avions civils', 'tourisme ligne cargo'], ['hydro', 'Hydravions', 'eau mer lac flotteurs'], ['chasse', 'Chasseurs', 'chasse jet militaire combat'], ['attaque', 'Attaque et bombardement', 'militaire combat bombes sol'], ['route', 'Voitures et 4×4', 'véhicule terrestre auto route 4x4'], ['blinde', 'Véhicules militaires', 'véhicule terrestre auto combat 4x4']];
+    const acGroup = a => a.car ? (a.mil ? 'blinde' : 'route') : a.water ? 'hydro' : !a.mil ? 'civil' : ['titan', 'condor', 'a10'].includes(a.id) ? 'attaque' : 'chasse';
+    const acPlain = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ');
+    const acOpen = () => Array.isArray(DB.settings.acOpen) ? DB.settings.acOpen : [acGroup(AC)];
+    function acFilter() {
+      const w = acPlain($('acFind').value).split(' ').filter(Boolean), open = acOpen(); let any = false;
+      for (const s of $('acGrid').children) {
+        let n = 0; const L = s.querySelectorAll('.accard');
+        for (const c of L) { const t = c.dataset.find, u = t.replace(/ /g, ''), ok = w.every(k => t.includes(k) || u.includes(k)); c.hidden = !ok; if (ok) n++; }
+        const on = w.length ? n > 0 : open.includes(s.dataset.g); s.hidden = !n; s.classList.toggle('open', on); s.firstElementChild.setAttribute('aria-expanded', on); s.querySelector('em').textContent = w.length ? n + ' / ' + L.length : L.length; any = any || n > 0;
+      }
+      $('acNone').hidden = any; $('acFold').textContent = open.length ? 'Tout replier' : 'Tout déplier'; $('acFold').disabled = !!w.length;
+    }
+    function acSetOpen(list) { DB.settings.acOpen = list; persist(); acFilter(); }
+    function acInit() {
+      const f = $('acFind'); f.oninput = acFilter;
+      f.onkeydown = e => { e.stopPropagation(); if (e.key === 'Escape') { if (f.value) { f.value = ''; acFilter(); } else closeAllModals(); } else if (e.key === 'Enter') { const L = [...$('acGrid').querySelectorAll('.accard:not([hidden]) [data-ac]')]; if (f.value && L.length === 1) L[0].click(); } };
+      $('acFold').onclick = () => acSetOpen(acOpen().length ? [] : AC_GROUPS.map(g => g[0]));
+    }
     function renderAircraft() {
-      const LC = a => { const sel = a.id === AC.id, k = (v, m) => '●'.repeat(Math.max(1, Math.round(clamp(v / m, 0, 1) * 5))).padEnd(5, '○'); return `<div class="accard ${sel ? 'sel' : ''}">
+      const fd = a => { const g = AC_GROUPS.find(q => q[0] === acGroup(a)); return `data-find="${acPlain([a.name, a.id, a.role, g[1], g[2], a.mil ? 'militaire arme' : 'civil', a.tv ? 'voltige cobra' : '', a.car ? 'vehicule voiture' : 'avion'].join(' '))}"`; };
+      const LC = a => { const sel = a.id === AC.id, k = (v, m) => '●'.repeat(Math.max(1, Math.round(clamp(v / m, 0, 1) * 5))).padEnd(5, '○'); return `<div ${fd(a)} class="accard ${sel ? 'sel' : ''}">
       <div class="achead"><h4>${a.name}</h4><span class="swatch"><i style="background:${a.look.body}"></i><i style="background:${a.look.stripe}"></i><i style="background:${a.look.pin}"></i></span></div>
       <span class="role">${a.role}</span>
       <div class="srow"><span>Vitesse max</span><b class="val">${kmh(a.vmax)} km/h</b></div>
@@ -8526,11 +8913,10 @@ if (L.tree.length) {
       <div class="seg" title="Lieu de départ">${[['1', 'Départ en ville'], ['', 'À l\'aéroport']].map(([v, l]) => `<button data-cstart="${v}" class="${(DB.settings.carCity !== false) === !!v ? 'on' : ''}">${l}</button>`).join('')}</div>
       <button class="btn ${sel ? '' : 'primary'}" data-ac="${a.id}" ${sel ? 'disabled' : ''}>${sel ? 'Sélectionné' : 'Conduire'}</button>
     </div>`; };
-      let carHead = false;
-      $('acGrid').innerHTML = Object.values(AIRCRAFT).sort((a, b) => !!a.car - !!b.car).map(a => {
-        if (a.car) { const h = carHead ? '' : '<h3 class="acsep">Véhicules terrestres</h3>'; carHead = true; return h + LC(a); }
+      const card = a => {
+        if (a.car) return LC(a);
         const sel = a.id === AC.id, endu = 100 / (a.fuelBase + a.fuelThr * 0.75);
-        return `<div class="accard ${sel ? 'sel' : ''}">
+        return `<div ${fd(a)} class="accard ${sel ? 'sel' : ''}">
       <div class="achead"><h4>${a.name}</h4><span class="swatch"><i style="background:${a.look.body}"></i><i style="background:${a.look.stripe}"></i><i style="background:${a.look.pin}"></i></span></div>
       <span class="role">${a.role}</span>
       <div class="srow"><span>Décrochage · rotation</span><b class="val">${kmh(a.stall)} · ${kmh(a.vr)} km/h</b></div>
@@ -8544,7 +8930,12 @@ if (L.tree.length) {
       ${a.water ? `<div class="seg" title="Lieu de départ en vol libre">${[['1', 'Départ sur l\'eau'], ['', 'Sur piste']].map(([v, l]) => `<button data-wstart="${v}" class="${(DB.settings.waterStart !== false) === !!v ? 'on' : ''}">${l}</button>`).join('')}</div>` : ''}
       <button class="btn ${sel ? '' : 'primary'}" data-ac="${a.id}" ${sel ? 'disabled' : ''}>${sel ? 'Sélectionné' : 'Choisir'}</button>
     </div>`;
+      }, all = Object.values(AIRCRAFT);
+      $('acGrid').innerHTML = AC_GROUPS.map(([id, label]) => {
+        const L = all.filter(a => acGroup(a) === id), cur = L.find(a => a.id === AC.id); if (!L.length) return '';
+        return `<section class="acg" data-g="${id}"><button class="acgh" aria-controls="acg_${id}"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4 1l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><b>${label}</b><i>${cur ? cur.name : ''}</i><em></em></button><div class="acgb" id="acg_${id}"><div class="acgc"><div class="acgi">${L.map(card).join('')}</div></div></div></section>`;
       }).join('');
+      acFilter();
     }
     function renderWeather() {
       $('wxPresets').innerHTML = Object.entries(WIND_PRESETS).map(([k, p]) => `<button data-wx="${k}" class="${WX.preset === k ? 'on' : ''}">${p.label}</button>`).join('');
@@ -8706,7 +9097,9 @@ if (L.tree.length) {
       $('rngPlus').onclick = () => { radarRange = Math.min(RADAR_RANGES.length - 1, radarRange + 1); setText('rngVal', fmtDist(RADAR_RANGES[radarRange])); };
 
       // Avion & météo
+      acInit();
       $('acGrid').onclick = e => {
+        const gh = e.target.closest('.acgh'); if (gh) { if (acPlain($('acFind').value).trim()) return; const g = gh.parentNode.dataset.g, o = acOpen(); acSetOpen(o.includes(g) ? o.filter(k => k !== g) : [...o, g]); return; }
         const id = e.target.dataset.ac, ws = e.target.dataset.wstart;
         if (e.target.dataset.cstart != null) { DB.settings.carCity = !!e.target.dataset.cstart; persist(); if (AC.car && !mission.active) placeHome(S.home); renderAircraft(); return; }
         if (ws != null) { DB.settings.waterStart = !!ws; persist(); if (AC.water && S.onGround && !mission.active) placeHome(S.home); renderAircraft(); return; }
@@ -10719,9 +11112,7 @@ if (L.tree.length) {
               if (segHit(prev, b.m.position, center(e), e.r)) { damageEnemy(e, b.dmg * e.gunK, b.m.position); CB.hits++; CB.hitFlash = 0.15; hit = true; break; }
             }
           } else if (!S.crashed && segHit(prev, b.m.position, plane.position, 6)) { damagePlayer(b.dmg); hit = true; }
-          const wall = !hit && b.owner === 'player' && buildingAt(b.m.position.x, b.m.position.y, b.m.position.z);
-          if (wall) DST.hit(b.m.position, 1.6, b.dmg * 0.06, b.v);
-          if (!hit && (wall || b.m.position.y < groundAt(b.m.position.x, b.m.position.z))) { spark(b.m.position, 0xc9b28a); hit = true; }
+          if (!hit) hit = IMP.bullet(prev, b.m.position, b.dmg, b.owner === 'player');      // murs, véhicules, arbres, sol, eau : effet selon la matière
           if (hit || b.life <= 0) { scene.remove(b.m); CB.bullets.splice(i, 1); }
         }
       }
@@ -10763,9 +11154,9 @@ if (L.tree.length) {
               if (!S.crashed && segHit(prev, pos, plane.position, 10)) { damagePlayer(45); boom = true; }
             } else if (mis.target && mis.target.flare && segHit(prev, pos, mis.target.pos, 8)) boom = true;
           }
-          if (pos.y < groundAt(pos.x, pos.z) || (mis.owner === 'player' && mis.arm <= 0 && buildingAt(pos.x, pos.y, pos.z))) {
+          if (pos.y < groundAt(pos.x, pos.z) || (mis.owner === 'player' && mis.arm <= 0 && (buildingAt(pos.x, pos.y, pos.z) || IMP.probe(pos, 0.6)))) {
             boom = true;
-            if (mis.owner === 'player') { if (!surfaceAt(pos.x, pos.z).water) explode(pos.clone()); DST.hit(pos, 10, 48, mis.dir); DST.crater(pos, rnd(10, 14)); Snd.boom(); }
+            if (mis.owner === 'player') { if (!surfaceAt(pos.x, pos.z).water) explode(pos.clone(), 0.45); DST.hit(pos, 10, 48, mis.dir); DST.crater(pos, rnd(10, 14)); Snd.boom(); }
           }
           if (boom && mis.owner === 'player') {
             for (const e of CB.enemies) {
@@ -10855,7 +11246,7 @@ if (L.tree.length) {
           b.v.y -= 9.8 * dt; b.v.multiplyScalar(1 - BOMB_DRAG * dt); p.addScaledVector(b.v, dt);
           b.m.lookAt(_l.copy(p).add(b.v));
           const gy = groundAt(p.x, p.z);
-          const roof = p.y > gy + 0.3 && buildingAt(p.x, p.y, p.z);
+          const roof = p.y > gy + 0.3 && (buildingAt(p.x, p.y, p.z) || IMP.probe(p, 0.3));
           if (roof || p.y <= gy + 0.3) { if (!roof) p.y = gy; blast(p); scene.remove(b.m); CB.bombsLive.splice(i, 1); }
           else if (b.t > 60) { scene.remove(b.m); CB.bombsLive.splice(i, 1); }
         }
@@ -10863,7 +11254,7 @@ if (L.tree.length) {
       function blast(p) {
         const wet = surfaceAt(p.x, p.z).water;
         for (let k = 0; k < 14; k++) puff(_c.copy(p).add(_d.set(rnd(-8, 8), rnd(0, 10), rnd(-8, 8))), wet ? 0xeef4f8 : k < 6 ? 0xff8a2a : 0x4a4038, rnd(4, 8), rnd(0.8, 1.8));
-        if (!wet) { explode(p.clone()); CB.smokes.push({ pos: p.clone(), t: 6, k: 0 }); }
+        if (!wet) { explode(p.clone(), 1); CB.smokes.push({ pos: p.clone(), t: 6, k: 0 }); }
         DST.hit(p, 17, 90); DST.crater(p, rnd(20, 27));
         Snd.boom();
         for (const e of CB.enemies) {
@@ -13577,7 +13968,7 @@ if (L.tree.length) {
           f.getWorldPosition(BN.h); const W = f.scale.x;
           for (let i = 0; i < nf; i++) {                                                                 // vitesse = avion − éjection : le feu reste accroché au jet
             const u = Math.random() * dt, q = rnd(0.1, 1.5) * Lf, e = rnd(35, 70), r = 0.32 * W;
-            FXG.fire.add(BN.h.x - S.vel.x * u - BN.f.x * q + rnd(-r, r), BN.h.y - S.vel.y * u - BN.f.y * q + rnd(-r, r), BN.h.z - S.vel.z * u - BN.f.z * q + rnd(-r, r), S.vel.x - BN.f.x * e, S.vel.y - BN.f.y * e, S.vel.z - BN.f.z * e,
+            FXG.fire.add(BN.h.x - BN.f.x * (q + e * u) + rnd(-r, r), BN.h.y - BN.f.y * (q + e * u) + rnd(-r, r), BN.h.z - BN.f.z * (q + e * u) + rnd(-r, r), S.vel.x - BN.f.x * e, S.vel.y - BN.f.y * e, S.vel.z - BN.f.z * e,
               rnd(0.05, 0.14), 0.75 * W, rnd(0.9, 1.7), q < Lf * 0.55 ? FL0 : FL2, FL1, lit ? 0.6 : 0.3, 0);
           }
           for (let i = 0; i < ns; i++) {
