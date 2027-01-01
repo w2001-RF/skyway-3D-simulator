@@ -444,6 +444,7 @@ Above `vfeOf(AC)` (= `AC.vfe` or 1.75·stall) the HUD shows « VITESSE VOLETS »
 
 **UI**
 - `openModal`, `closeAllModals` (pauses the sim and blurs the focused element), `showDialog(title, html, [[label, fn, primary]], cls)`, `toast(msg, type)`.
+- Aircraft picker (T): `AC_GROUPS` / `acGroup(a)` collapsible sections, state in `DB.settings.acOpen` (default: the group of the current aircraft); `acFilter` hides cards without re-rendering (accent-insensitive search on `data-find`). A new type must fall in the right group in `acGroup`.
 - `renderPlan`, `startMission`, `renderAircraft`, `renderWeather`, `renderRecords`.
 
 **Main loop:** `animate()` → fixed-step physics → animatePlaneParts → truck / clouds / windsocks / particles → attitude and nav → camera → world → HUD → canvases → sound → `renderFrame` (§4b).
@@ -493,8 +494,17 @@ Above `vfeOf(AC)` (= `AC.vfe` or 1.75·stall) the HUD shows « VITESSE VOLETS »
 - `stable()`: blocks not connected to the ground fall; when a storey keeps less than 42 % of its blocks, everything above collapses, crushing the floors below. Free blocks (`bodies`) break on landing and build up a rubble height map (`pile`). Roofs and rooftop units are animated through their original instance. When the pool is full, the oldest rubble is recycled, then the building simply sinks (`sink`).
 - Buildings carry `{base, h, ang, cls, i, ref, roof, units, m0, top0, fr}`; `buildingAt` tests only the standing blocks of a fractured one.
 - `DST.shatter` / `cutModel`: aircraft and vehicles are cut into Voronoi pieces by triangle, cached per type (about 8 ms the first time). Used for enemies and for the player's aircraft on hard ground impacts (the wreck is then hidden through `WRK.hidden`). `warm()` compiles the shaders during the map load.
-- `DST.crater` = 40 recycled scorch decals (`MAT.crater`); the terrain itself is not deformed. Airport buildings, trees and the carrier cannot be destroyed.
+- `DST.crater` = 40 recycled scorch decals (`MAT.crater`); the terrain itself is not deformed (see `IMP` for everything that is not a city building).
 - Damage lasts until the map changes or a mission starts (`DST.repair()`); R does not repair. Not shared online.
+
+**Impacts on everything else (`IMP`, just after `DST`)**
+- `IMP` wraps `DST.hit` (any blast with R > 3 also calls `IMP.blast`), `DST.tick` and `DST.repair`; `IMP.clear()` runs in `loadMap` before the airports register their parts.
+- `IMP.ground(x, z)` → `[material, y]` (herbe, sable, neige, roche, route, pont, eau) picks dust colour, crater and splash. Off-road blasts add a raised crater (`GEO.bowl`, 48 recycled); roads and decks only get the flat decal.
+- `IMP.bullet(a, b, dmg, mine)` marches the segment in 1.4 m steps: façade (oriented hole, removed by `unmark` when the building fractures), structure, vehicle, tree, rock, ground, water. Enemy bullets leave marks but do no damage to the scenery. `IMP.probe(p, pad)` = what a missile or bomb touches besides buildings and ground.
+- Trees and rocks are edited through their instances, with an undo list; dense-forest trees are remembered by cell + index (`felled`) and reapplied by `onForest` in `forestFill`. Cars (traffic and parked) become burnt wrecks (16 per type, recycled); lamps and traffic lights fall; destroyed street objects are remembered by rounded position (`isDead`).
+- `IMP.reg / regAp` register weapon-only structures (`hp`, `mode: 'chute'` = topples: tower, cranes, Ferris wheel); they still do not collide with aircraft. `regProps` = runway, approach and PAPI lights. The carrier is scorched, never destroyed. Pedestrians are never hit: they run (`CL.fearT`).
+- Damage lasts until the map changes or a mission starts. Not shared online. No measurable frame cost in Métropole (RTX 4060, Ultra: 11.3 ms before and after). Not measured on a phone.
+- `explode(p, size)` uses the `FXG` pools (the old polygon fireball is gone).
 
 **Interface design (Design extension; skill `.claude/skills/apple-design`)**
 - Press feedback on pointer-down through the individual CSS property `scale` (`.btn`, `.tbtn`, tabs, touch buttons `.tbt.down`), so it never clashes with `transform`. Translucent materials: `.glass`, `.modal` scrim (blur follows `--sc`), toasts; `inset` top highlight. Springs in CSS are `linear()` easings (`--spring` no overshoot, `--spring-b` slight bounce for toasts); modal cards enter with `apSheet`.

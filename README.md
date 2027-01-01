@@ -21,7 +21,7 @@ Nouveau pilote ? Lisez le [guide du pilote](https://w2001-rf.github.io/skyway-3D
 - **7 cartes**, de la plaine facile aux fjords et aux Alpes, avec villes, aéroports et porte-avions.
 - **Vol** : vent, volets, train, décrochage, ILS, PAPI, catapulte et brins d'arrêt, figures de voltige.
 - **Missions** : école de pilotage, transport de fret et de passagers, campagne de combat.
-- **Armes et destruction** : canon, missiles et bombes, aussi en vol libre ; les bâtiments s'effondrent.
+- **Armes et destruction** : canon, missiles et bombes, aussi en vol libre ; bâtiments, véhicules, arbres, aéroports, sol et eau réagissent selon leur matière.
 - **Rendu** : heure du jour, pluie et orage, nuages volumétriques, qualité adaptée à la carte graphique.
 - **En ligne** : jusqu'à 8 pilotes en pair à pair, avec chat vocal.
 - **Commandes** : clavier, manette, écran tactile ou inclinaison du téléphone.
