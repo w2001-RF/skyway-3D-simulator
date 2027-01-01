@@ -1,0 +1,37 @@
+# Version de bureau : pousser un tag « desktop-vX.Y.Z » fabrique l'installateur Windows et publie la release GitHub.
+name: Release desktop
+
+on:
+  push:
+    tags: ['desktop-v*']
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: desktop
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Le tag correspond à la version de package.json
+        run: test "$GITHUB_REF_NAME" = "desktop-v$(node -p "require('./package.json').version")"
+      - run: npm ci
+      - run: npm run dist
+      - name: Publier la release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V="${GITHUB_REF_NAME#desktop-v}"
+          cd dist
+          sha256sum "SKYWAY-Installation-$V.exe" "SKYWAY-Portable-$V.exe" > SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --latest \
+            --title "SKYWAY $V pour Windows" --notes-file ../RELEASE_NOTES.md \
+            "SKYWAY-Installation-$V.exe" "SKYWAY-Portable-$V.exe" SHA256SUMS.txt

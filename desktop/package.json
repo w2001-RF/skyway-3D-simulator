@@ -1,0 +1,58 @@
+{
+  "name": "skyway-desktop",
+  "productName": "SKYWAY",
+  "version": "1.0.0",
+  "description": "SKYWAY, simulateur de vol 3D : version de bureau hors ligne",
+  "author": "w2001-RF",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "prepare-www": "node scripts/prepare.js",
+    "start": "npm run prepare-www && electron .",
+    "dist": "npm run prepare-www && electron-builder --win --publish never"
+  },
+  "build": {
+    "appId": "io.github.w2001rf.skyway.desktop",
+    "productName": "SKYWAY",
+    "files": [
+      "main.js",
+      "www/**/*"
+    ],
+    "electronLanguages": [
+      "fr",
+      "en-US"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "electronFuses": {
+      "runAsNode": false,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false
+    },
+    "win": {
+      "icon": "www/icon-512.png",
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "SKYWAY-Installation-${version}.${ext}"
+    },
+    "portable": {
+      "artifactName": "SKYWAY-Portable-${version}.${ext}"
+    }
+  },
+  "devDependencies": {
+    "@fontsource/jetbrains-mono": "6.0.3",
+    "@fontsource/rajdhani": "6.0.0",
+    "@trystero-p2p/torrent": "0.25.4",
+    "electron": "45.8.3",
+    "electron-builder": "26.18.0",
+    "esbuild": "0.28.2",
+    "three": "0.128.0"
+  }
+}
