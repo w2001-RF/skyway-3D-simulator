@@ -4,6 +4,7 @@
 Single-page browser flight simulator, French UI ("SKYWAY · Simulateur de vol").
 It started as a 3D truck/car scene and grew into:
 - Civil flight sim: 7 civil aircraft (including the Mistral airliner and two seaplanes) + 12 military (Condor bomber, Alcyon flying boat, F-16, F-35, A-10, F-5, Mirage 2000, MiG-35, Su-37…), wind, gear, flaps, reverse thrust, navigation and flight planning, ILS / PAPI / meatball, radar and map, records.
+- 6 drivable ground vehicles (car, sports car, SUV, pick-up, Hummer, armed Hummer) and living cities: traffic, traffic lights, pedestrians (§5c).
 - 7 procedural maps (18–22 km play areas plus 6 km of surrounding terrain), sorted from easiest to hardest and switchable in the M window. Procedural cities (street grids, towers, houses, parks, roads) on every map; a coastal metropolis, a river plain and fjords among them. An aircraft carrier (catapult, arresting wires) sits on Vallée, Archipel and Fjords.
 - Missions hub (J): pilot school (7 guided lessons), civil transport contracts (freight and passengers), combat campaign.
 - Keyboard, touch/tilt and gamepad controls.
@@ -150,10 +151,11 @@ Site files next to `index.html` (static, served by GitHub Pages; the game never 
 - Airports: `buildAirport(ap)` (group at `ap.y`, windsock at `ap.y`, a PAPI at each end, tower, hangar). Desert maps use `MAT.clearingSand`. Carriers use `buildCarrier(ap)` (with a meatball).
   - Detail sub-group (registered in `AP_DETAIL`, hidden beyond 3.5 km by `updateAirportLOD`): tyre-rubber decals on both touchdown zones (`MAT.rubber`), approach lights on poles every 30 m over 300 m with a crossbar at 150 m (`MAT.alsLight`), an arched corrugated hangar (`MAT.hangarMetal`), a glazed terminal (one-instance `InstancedMesh` with the city office facade, `instanceColor` set).
 - Cities (`CITIES`, `buildCities` → `buildCity(c)`, after the airports so `obstacleCap` sees them):
+  - Radii were enlarged (metro ×1.3, city / town ×1.42, village ×1.35, `fill` ×1.12). `c.g` = `{B, st, ca, sa, ang, W, has, garden}` is the street grid used by the traffic, `onRoad` and `carHome`; `c.cranes` / `c.wheel` feed `cityMonuments`.
   - Square blocks of `CITY_KIND[kind].block` m (metro 110, city 96, town 80, village 64) on a grid rotated by `c.angle`, visited from the centre outward. A block gets street ground only if its centre is dry and flat at `c.y`; buildings only if `lotOK` (5 points flat, dry, not `blockedForScenery`).
-  - Zoning by distance ratio t: metro towers (t < 0.2, 70–200 m, first block = a 240–290 m landmark), offices (< 0.45), mid-rise (< 0.7), houses; city/town/village scale down; villages get a church. 7 % of blocks are parks (green quad + trees). Suburb density = `GFX.city` (0.45 Bas … 1 Élevé/Ultra), villages ×0.45.
+  - Zoning by distance ratio t: metro towers (t < 0.18, podium + setbacks + `spire`, first block = a 275–295 m landmark), offices (< 0.4), mid-rise (< 0.66: closed blocks around a courtyard, slabs, building sites), houses (12 per block, L wings, garages, wooded centre); city/town/village scale down; villages get a church. 7 % of blocks are parks (green quad + trees). Suburb density = `GFX.city` (0.45 Bas … 1 Élevé/Ultra), villages ×0.45.
   - `obstacleCap(x, z, gy)` caps every building under a 2° approach surface (widening 15 %) out to 6 km from each runway end, and under a lateral slope beside the runways; buildings that would be under 3 m are skipped. Approaches stay at least ~50 m above roofs.
-  - Rendering per city: one `InstancedMesh` each for office facades (`MAT.bldgOffice`), other facades (`MAT.bldgFlat`), roof prisms (`GEO.roof`, `MAT.roof`) and park trees, plus one merged mesh for the street blocks (`MAT.cg_<kind>`, one block per texture tile) and one for parks; hand-set bounding sphere for culling; red obstruction lights (`aidPoints`) on buildings over 110 m.
+  - Rendering per city: one `InstancedMesh` each for office facades (`MAT.bldgOffice`), other facades (`MAT.bldgFlat`), roof prisms (`GEO.roof`, `MAT.roof`) and park trees, plus one merged mesh for the street blocks (`MAT.cg_<kind>`, one block per texture tile; attribute `aZ` = 1 for gardens; asphalt, lane dashes, zebra crossings and hedges are computed in `streetMat`, its shader-only cars fade out near the camera where the 3D ones take over) and one for parks; hand-set bounding sphere for culling; red obstruction lights (`aidPoints`, `MAT.obst`, small by day) on buildings over 110 m.
   - Night and streets: `facadeMat` lights a share of the windows at night; on Élevé / Ultra windows closer than 420 m show a room behind the glass (`fRoom`, interior mapping). `streetMat` draws shader-only traffic (headlights / tail lights at night), street lamps and wet asphalt. No extra meshes.
   - Facade shader (`facadeMat`): the UVs are rescaled by the instance scale, so one texture tile = one bay × one floor at any building size; top faces get a flat roof colour (tint varies per building).
     - Facade textures (`facadeTex`, 128 px) carry a window mask in alpha (255 = glass, 128 = wall). From Moyen up the material is a MeshStandard with the sky reflection: glass windows smooth and reflective (offices 0.05 roughness / 0.7 metalness), walls matte. Lambert on Bas.
@@ -300,6 +302,18 @@ Above `vfeOf(AC)` (= `AC.vfe` or 1.75·stall) the HUD shows « VITESSE VOLETS »
 
 **`buildJet` shape parameters** (`look`, all optional; without them the original jets are unchanged): `fus` (sections), `ex`, `wp` (root LE/TE, tip LE/TE as fractions of `len`), `strake`, `chin`, `tun` (two under-wing tunnels), `intk` (side intakes; `cone`), `tw` (twin nozzles), `nozR`, `pods` + `podX/Y/Z/R`, `fin`, `stab`, `tailless`, `canards`, `tipMis`, `bay`, `gat`, `spons`, `sting`, `ventral`, `dorsal` (airbrake), `probe`, `cl` / `cz` (canopy).
 
+## 5c. Ground vehicles and street life
+**Vehicles** are `AIRCRAFT` entries with `car: true` (`lynx, vipere, dune, mulet, bison, bisonm`), so selection, camera, replay, online and missions reuse the aircraft code. Test `AC.car` before adding anything that only makes sense in flight.
+- Fields: `power` (kW-like cap, accel ≤ power / v), `thrust` (max accel), `cd`, `vmax`, `grip` (road), `off` (share of grip off-road), `wade` (ford depth, m), `gears`, `cyl`. `bisonm` also has `mil` (gun, missiles, flares); its turret and weapons aim with the camera (`aimDir`). Cars are excluded from the combat campaign list.
+- `carStep(dt)` replaces `updatePlane` (planar slip model, handbrake, slope, automatic gearbox, wheel heights from `carGroundY`, jumps). `S.onGround` stays true and `S.roll` is the forward speed. `carEnd()` then `crash()` on a building hit above 24 m/s, deep water, or a fall.
+- `carHome(id)`: start in the nearest city street, or on the runway when `DB.settings.carCity === false`.
+- Models: `CAR_SPECS` (lengths, deck line, glass house) → `carParts(sp, hi)`. `hi` = player model (`buildCar`), low = traffic. The body top under the glass is the `cover` part (group `pilot`, hidden in camera 1), otherwise it would close the cabin. Cabin in group `ck`, dashboard canvas `CCK` / `drawCarDash`.
+- Keys: Z / S / arrows, Space handbrake, G horn. `body.car` switches HUD, help and touch controls (`gas, brk2, hand, horn`).
+**Street life (`CL`, `updateLife(dt)`, budgets per tier in `CL.n` = cars, pedestrians, parked, lamps)**: instanced agents around the camera only, inside the nearest city. Traffic follows lanes, keeps its distance, stops at lights and turns; parked cars and traffic collide with the player. `lifeReset()` runs at the end of `buildCities`. Not shared online, and `DST` does not affect it.
+- `BufferGeometryUtils.mergeBufferGeometries` uses `this`: always call it as a method, never through an extracted reference.
+- The lens ghosts of the composite pass are off in cars (`gh` = 0): shop windows and headlights near the camera made coloured blobs.
+- Cost (RTX 4060, Ultra, 1280×720, GPU sync included, Métropole): about 12.6 ms driving in the city; runway about 9.7 → 13.4 ms compared with before the larger cities. Not measured on a phone.
+
 ## 6. Aircraft (`AIRCRAFT`, selected with `T`)
 
 | id | role | stall / vr (m/s) | thrust | drag | gear | reverse | notes |
@@ -327,6 +341,8 @@ Above `vfeOf(AC)` (= `AC.vfe` or 1.75·stall) the HUD shows « VITESSE VOLETS »
 - Military entries also carry: `jet: true`, `ab`, `baseThrust`, `baseFuelThr`, and `mil: {guns, missiles, flares, armor, gunDmg, bombs}` (bombs: Épervier 2, Harfang 4, Titan 10, Condor 16).
 - Each type also defines: `pitch, roll, yaw, gMax, stab, ctlRate, vne, vle, gearDrag, xwind, rpmMax, snd`, plus `look` (geometry and livery colors).
 - `vmaxOf(a) = sqrt(thrust / (drag·(1 + (retract ? 0 : gearDrag))))`.
+
+**Airliner and flight deck:** `look.liner` (Mistral) is built by `buildLiner` (span 26.4 m, wing kink `W.brk`, winglets, fans, `elev2`). `flightDeck(...)` is shared by the Mistral and all twins: windows cut in the nose, five live screens on one canvas (`LCK`, `drawLinerDeck`, 15 Hz), throttles `tq`, yokes `yoke`, in group `ck`, visible only in camera 1.
 
 **3D models (`buildCivil` in the main script, `buildJet` in the combat extension)**
 - Built procedurally from `look`; overall dimensions match the old box models (wheel bottoms at −`GEAR`, same gear pivots, same camera offsets).

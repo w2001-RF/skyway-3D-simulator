@@ -16,6 +16,8 @@ Nouveau pilote ? Lisez le [guide du pilote](https://w2001-rf.github.io/skyway-3D
 ## Contenu
 
 - **19 avions** : école, voltige, cargo, ligne, hydravions et avions militaires.
+- **6 véhicules terrestres** : berline, sportive, SUV, pick-up, Hummer et Hummer armé, à conduire en ville ou hors route.
+- **Villes vivantes** : trafic, feux tricolores, piétons, commerces éclairés la nuit, grues et grande roue.
 - **7 cartes**, de la plaine facile aux fjords et aux Alpes, avec villes, aéroports et porte-avions.
 - **Vol** : vent, volets, train, décrochage, ILS, PAPI, catapulte et brins d'arrêt, figures de voltige.
 - **Missions** : école de pilotage, transport de fret et de passagers, campagne de combat.
@@ -34,6 +36,7 @@ Nouveau pilote ? Lisez le [guide du pilote](https://w2001-rf.github.io/skyway-3D
 | **A** / **Q**, **E** / **D** | Palonnier gauche, droite |
 | **G**, **Y**, **Espace** | Train, volets, freins |
 | **F**, **V**, **Espace** en vol | Canon, missile, bombe (avions militaires) |
+| **Z**, **S**, **←** / **→**, **Espace**, **G** en voiture | Accélérer, freiner ou reculer, tourner, frein à main, klaxon |
 | **C**, **M**, **T** | Caméra, carte, avion et météo |
 | **J**, **U**, **0** | Missions, en ligne, radio |
 | **H**, **R**, **Échap** | Aide, recommencer, pause |
